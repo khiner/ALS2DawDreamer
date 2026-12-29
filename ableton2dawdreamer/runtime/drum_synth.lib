@@ -1,0 +1,26 @@
+import("stdfaust.lib");
+
+// A nonzero input is a single strike. Switching off clears the held
+// velocity so a later activation cannot bring back a muted hit.
+strike(input, active, duration) = environment {
+    reset = (input > 0) | (active < .5);
+    velocity = ba.sAndH(reset, input * (active >= .5));
+    // A later change to decay cannot revive an expired hit.
+    length = max(.001,ba.sAndH(reset, duration));
+    age = float(ba.time - ba.sAndH(reset, ba.time)) / ma.SR;
+};
+
+level(knob, top, exponent) = (knob > -70) * ba.db2linear(db) with {
+    db = -70 + (top+70)*pow((knob+70)/(top+70), exponent);
+};
+decay(t, length) = exp(-6*u) * (1 - u^6) with {
+    u = min(1, t/length);
+};
+attack(t, length) = min(1, t/max(1/ma.SR, length));
+phase(hz, reset) = advance ~ _ with {
+    step = min(.48, hz/ma.SR);
+    advance(previous) = ma.frac(previous + step) * (1-reset);
+};
+sine(hz, reset) = sin(2*ma.PI*phase(hz, reset));
+white(stream) = no.noise_env(4*stream+12345).noise;
+cutoff(hz) = min(.45*ma.SR, hz);

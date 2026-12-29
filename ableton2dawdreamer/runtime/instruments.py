@@ -6,7 +6,7 @@ from itertools import groupby, pairwise
 from pathlib import Path
 from ctypes import c_float
 
-from . import ROOT, dsp_file, operator_source, physical, racks, voice_schedule
+from . import ROOT, drum_synth, dsp_file, operator_source, physical, racks, voice_schedule
 from .automation import control_values
 from .midi import UnboundedNoteEcho, attack_order, midi_hz
 from .performance import HOST_CONTROLS
@@ -142,6 +142,8 @@ def instrument_tail(device, root, lowest_pitch=0, *, notes=None, sample_rate=Non
                 controls[key] = max(values)
             elif key.startswith(("keyDecay", "velDecay", "drumModAmount")) or (key.startswith("opEnv") and "Level" in key):
                 controls[key] = max(values, key=abs)
+    if device["kind"] in drum_synth.CONTROLS:
+        return drum_synth.tail(device["kind"], controls["decay"])
     if device["kind"] == "tension":
         return physical.tension_tail(controls, lanes)
     if device["kind"] == "electric":
@@ -272,6 +274,8 @@ def validate_instrument_notes(device, notes, tempo=60, *, end_beat=None):
             validate_instrument_notes(chain["instrument"], selected, tempo, end_beat=end_beat)
         return
     kind = device["kind"]
+    if kind in drum_synth.CONTROLS:
+        return
     if device.get("mono_schedule") or kind in voice_schedule.ALLOCATED or kind in ("impulse_slot", "sfizz", "sampler"):
         return
     if "sample_layers" in device:
@@ -414,7 +418,8 @@ def make_instrument(engine, name, device, root, rate, *, neutral_unrouted_hosts=
     sample_dsp = device.get("sample_dsp", "sample")
     sample_rate = None
     drum_triggers = kind == "drum_sampler" and (device["controls"].get("drumGate") or device.get("drum_host_triggers"))
-    scheduled = bool(device.get("mono_schedule") or device.get("sample_host_voices") or drum_triggers)
+    scheduled = bool(device.get("mono_schedule") or device.get("sample_host_voices")
+                     or drum_triggers or kind in drum_synth.CONTROLS)
     # Samplers use a single shared playback head. MIDI voices emit triggers only.
     if scheduled or device.get("explicit_voice"):
         proc.num_voices = 0
@@ -504,7 +509,7 @@ def make_instrument(engine, name, device, root, rate, *, neutral_unrouted_hosts=
         if sample_dsp == "sample":
             params.update(drum=int(kind == "drum_sampler"), edgeFrames=0.01 * sample_rate, sourceRate=sample_rate)
         kind = sample_dsp
-    elif kind not in voice_schedule.SCHEDULED_SYNTHS:
+    elif kind not in voice_schedule.SCHEDULED_SYNTHS and kind not in drum_synth.CONTROLS:
         raise ValueError(f"unknown instrument {kind}")
     proc.release_length = instrument_tail(device, root, sample_rate=sample_rate)
     dsp = dsp_file(kind)
@@ -527,6 +532,8 @@ def make_instrument(engine, name, device, root, rate, *, neutral_unrouted_hosts=
             entry = "process(f,v,g) = driftVoice(f,v,g,0,-1) : _,! <: _,_;"
         if entry:
             source = source.replace("process = driftVoice(freq,gain,gate,polyPhaseReset,-1);", entry)
+    elif kind in drum_synth.CONTROLS:
+        source = drum_synth.source(kind, name)
     elif drum_triggers:
         source = 'drum = library("sample.dsp"); process = drum.readHead;'
     elif kind == "sample_gate" and scheduled:

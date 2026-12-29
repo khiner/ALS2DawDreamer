@@ -15,7 +15,7 @@ from .operator_oscillators import operator_polyphony, parse_operator_fm
 from .runtime.parameters import DRIFT_MIN_RELEASE, LEVEL_STAGES
 from .runtime.performance import DRIFT_SOURCES
 from .sample_assets import sample_file, snap_points, warp_markers
-from . import sampler
+from . import drum_synth, sampler
 
 from .sfizz_live import parse_sfizz
 
@@ -697,6 +697,8 @@ def electric(dev):
 
 
 def parse_instrument(dev, set_path, tempo, *, asset_root=None, automation=()):
+    if dev.tag == "MxDeviceInstrument":
+        return drum_synth.parse(dev, automation)
     if dev.tag == "StringStudio":
         return tension(dev, tempo)
     if dev.tag == "LoungeLizard":

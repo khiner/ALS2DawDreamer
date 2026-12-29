@@ -5,7 +5,7 @@ import math
 
 import numpy as np
 
-from . import TIME_TICKS, parameters, performance
+from . import TIME_TICKS, drum_synth, parameters, performance
 from .parameters import ModulationLane
 from .zones import selector_levels
 
@@ -556,6 +556,9 @@ def physical_master(kind, points, rate, tempo, first_note):
 
 def instrument_automation(kind, lanes, tempo, rate, factor):
     """Align Faust blocks to MIDI events and knob updates before oversampling."""
+    if kind in drum_synth.CONTROLS:
+        # A strike may latch decay or a switch change between block boundaries.
+        return 1, lanes
     grid = 0
     prepared = lanes.copy()
     for key, points in lanes.items():
@@ -695,7 +698,7 @@ def automate(processor, name, kind, params, automation, *, tempo, rate, sample_r
         elif kind == "redux" and key == "bits":
             curve = np.floor(np.interp(positions, frames, values) + .5)
         elif (((filter_delay or kind == "delay") and key.startswith("sync_division"))
-              or (kind in LATENCY_ALIGNED_AUTOMATION and param["step"] == 1)):
+              or ((kind in LATENCY_ALIGNED_AUTOMATION or kind in drum_synth.CONTROLS) and param["step"] == 1)):
             # Faust reports even fractional numeric entries as discrete.
             # Switches and menus advance in integer steps.
             curve = values[np.maximum(0, np.searchsorted(frames, positions, side="right") - 1)]

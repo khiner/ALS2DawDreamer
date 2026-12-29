@@ -2,6 +2,8 @@
 import math
 from bisect import bisect_left
 
+from . import drum_synth
+
 HOST_CONTROLS = {"pitch_bend": "midiBend", "channel_pressure": "midiPressure", "cc1": "midiWheel"}
 
 # Only compile a dynamic input if the patch routes it to a destination.
@@ -25,7 +27,7 @@ def apply(patch, notes, lanes, pedal, frames_per_beat):
         # Trigger playback ignores note-off. Holding it would inflate the tail.
         gated = {"simpler": "sample_dsp" in patch, "drum_sampler": controls.get("drumGate"),
                  "impulse_slot": controls.get("gate")}
-        if gated.get(kind, True):
+        if kind not in drum_synth.CONTROLS and gated.get(kind, True):
             notes = sustain(notes, pedal, frames_per_beat)
     if kind == "sampler":
         inputs = {k: v for k, v in lanes.items() if k in HOST_CONTROLS or k == "cc4"}

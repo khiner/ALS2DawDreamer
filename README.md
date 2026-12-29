@@ -35,6 +35,7 @@ Portable export writes the arrangement and asset references without copying samp
 | MIDI effects | Pitch, Velocity, Scale, Chord, Note Length, Random, Arpeggiator, Note Echo |
 | Modulators | LFO, Shaper, Envelope Follower, Expression Control, Envelope MIDI, Shaper MIDI |
 | Instruments | Analog, Collision, Electric, Tension, Operator, Drift, Simpler, Sampler, Drum Sampler, Impulse, [stereo sfizz VST3](#sfizz) |
+| Drum Synth | DS Kick, DS Snare, DS Tom, DS HH, DS Cymbal, DS Clap, DS Clang, DS FM |
 | Racks | MIDI Effect Rack, Instrument Rack, Drum Rack, Audio Effect Rack |
 | Audio effects | Utility, EQ Eight, EQ Three, Channel EQ, Auto Filter, Auto Pan-Tremolo, Delay, Filter Delay, Echo, Grain Delay, Chorus-Ensemble, Phaser-Flanger, Shifter, Reverb, Resonators, Corpus, Compressor, Glue Compressor, Multiband Dynamics, Gate, Limiter, Redux, Saturator, Overdrive, Pedal, Amp, Cabinet, Drum Buss, Dynamic Tube, Erosion |
 
@@ -51,6 +52,10 @@ Device support depends on the saved controls. Turn off **Legacy Mode** in Operat
 **Sampler** supports key, velocity and sample-selector zones with crossfades, four round-robin modes, forward and ping-pong sustain and release loops, envelopes, LFOs, FM/AM, voice stealing and glide. Clip controllers include pitch bend, channel pressure, CC1 and CC4. Sampler also reads per-note pitch bend, pressure and slide. You can automate sample selection, pitch, gain, pan and filter controls. Each note takes its envelope settings at the strike. Use unwarped samples and turn off Legacy Mode. Driven filters, rapid modulation and loop transitions can differ from Live. Random modulation is repeatable but uses a different sequence from Live.
 
 **Impulse** maps eight samples to the white keys from C3 through C4. It supports linking pads 7 and 8, Trigger and Gate, saturation, filters, and velocity or random modulation. Each hit reads Start, Transpose, Stretch, pad Volume and Pan at the strike. Global Volume also affects sounds already playing. Broadband noise, extreme Stretch, steep filters and resampling can sound different from Live.
+
+**Drum Synth** supports the eight stock Max for Live instruments identified in Live 12.4.17’s DS Drum Rack, on their own or inside racks. The renderer uses Faust approximations and needs no Max installation. Keep MPE off. Edited patches and other revisions are unverified. Check tuning, transients, envelope lengths, noise, FM feedback and stereo spread by ear.
+
+Each instance plays one drum. A new key retriggers it at the incoming velocity. Simultaneous hits use the highest velocity. Pitch follows the device dial. Note length and sustain do not gate the sound. Rack choke groups still cut ringing hits. Decay and Clave repeat count are read at each strike. Arrangement automation and rack macros use the saved dial positions, which can differ from the displayed Hz, dB or percentage. For example, the factory Kick’s saved Pitch of 109.16 gives about 43.3 Hz.
 
 **Audio Effect Rack** runs parallel chains on tracks, returns and Main. You can nest racks. Empty chains pass dry audio.
 
@@ -91,7 +96,7 @@ The converter follows Track Activator switches and straight or curved envelopes 
 - **Crossfader** supports all seven curves, position automation and A/B assignment changes on tracks, groups and returns. Post-fader sends follow the crossfader. Pre-fader sends bypass it.
 - **EQ Eight** supports band On/Off, type, frequency, gain and Q in the active channel banks, plus Scale and output gain. Adaptive Q follows the scaled gain of each bell band. Shelves keep their usual Q curve.
 - **Auto Filter** supports cutoff, resonance, drive, envelope and LFO controls. **Reverb** supports decay, pre-delay, room size and modulation. **Delay** supports free time, synced divisions and offsets.
-- All ten built-in instruments support parameter automation. For example, **Operator** can automate oscillator levels, tuning, feedback, envelope stages, filter controls, free LFO rate and Spread.
+- The built-in instruments and Drum Synth family support parameter automation. For example, **Operator** can automate oscillator levels, tuning, feedback, envelope stages, filter controls, free LFO rate and Spread.
 - All eight MIDI effects support Arrangement automation. **Velocity** reads release controls at note-off. **Note Length** and **Arpeggiator** update gates while notes sound.
   Synced arpeggios follow the transport grid when the rate changes. Free-running arpeggios start on the incoming note.
   **Note Echo** reads pitch when the repeat sounds. Timing and rounding near control changes can vary with sample rate.

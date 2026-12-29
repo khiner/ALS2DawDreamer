@@ -12,8 +12,9 @@ import dawdreamer as daw
 import numpy as np
 import soundfile as sf
 
-from . import (ROOT, audio_clips, cabinet, dsp_file, eq8_source, impulse, instruments, macros, midi_sidechain, modulators,
-               noise_stream, operator_oversample, performance, physical, racks, sampler, sfizz, timeline_frame, voice_schedule)
+from . import (ROOT, audio_clips, cabinet, drum_synth, dsp_file, eq8_source, impulse, instruments, macros,
+               midi_sidechain, modulators, noise_stream, operator_oversample, performance, physical, racks, sampler,
+               sfizz, timeline_frame, voice_schedule)
 from . import mix_stems as stem_export
 from .parameters import EXTERNAL_BYPASS
 from .automation import (
@@ -494,6 +495,8 @@ def render(song, output, rate, tail=None, root=ROOT, stems=None, *,
                 (kind == "operator_fm" and not controls.get("opFilter") and not voice_schedule.active_carriers(controls))):
             return add(host.make_playback_processor(key, np.zeros((2, 1), dtype=np.float32)))
         scheduled = instrument.get("mono_schedule")
+        if kind in drum_synth.CONTROLS:
+            return voice(key, drum_synth.strikes(notes, tempo, sample_rate), "_strikes")
         if kind == "drum_sampler":
             buffer = instruments.drum_trigger_buffer(notes, tempo, sample_rate)
             return voice(key, buffer, "_drum_triggers", drum_host_triggers=True)
@@ -565,6 +568,8 @@ def render(song, output, rate, tail=None, root=ROOT, stems=None, *,
             return playback(key, audio, note_end)
         release = instruments.instrument_tail(instrument, root, min(n[0] for n in notes), notes=notes) if notes else 0
         end = note_end + release
+        if kind in drum_synth.CONTROLS and notes:
+            end = max(n[2] for n in notes) * seconds_per_beat + release
         oversampled = kind == "operator_fm" and instrument["controls"].get("opAntiAlias")
         automation = instrument.get("automation", {})
         if not (oversampled or automation):

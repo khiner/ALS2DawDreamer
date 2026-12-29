@@ -17,7 +17,7 @@ import shutil
 import tempfile
 import xml.etree.ElementTree as ET
 
-from . import analog, instruments, macros, midi_devices, modulators, physical, racks, resonators, sampler, tension
+from . import analog, drum_synth, instruments, macros, midi_devices, modulators, physical, racks, resonators, sampler, tension
 from .runtime.racks import instruments as rack_instruments, strips as rack_strips
 from .audio_clips import AUDIO_ENVELOPES, append_audio_clip, freeze_clips
 from .audio_effects import AUTOMATION as DEVICE_AUTOMATION, automation_fields as effect_fields, parse_effect
@@ -263,6 +263,7 @@ AUTOMATION_FIELDS = {
               "SplitStereoPanL": "left", "SplitStereoPanR": "right"},
 }
 INSTRUMENT_FIELDS = {
+    "MxDeviceInstrument": drum_synth.automation_fields,
     "UltraAnalog": analog.automation_fields,
     "MultiSampler": sampler.automation_fields,
     "OriginalSimpler": instruments.simpler_fields,
@@ -468,7 +469,8 @@ def read_devices(track, item, path, tempo, errors, lanes, *, devices=DEVICES, gl
     for device in track.findall(devices + "*"):
         device_lanes = lanes.get(device)
         enabled = value(device, "On", "true") != "false" or bool(device_lanes and "active" in device_lanes)
-        label = value(device, "UserName", "") or ("Note Echo" if is_stock_note_echo(device) else device.tag)
+        label = value(device, "UserName", "") or drum_synth.stock_name(device) or (
+            "Note Echo" if is_stock_note_echo(device) else device.tag)
         before_instrument = is_midi and "instrument" not in item
         destination = "instrument" if before_instrument else "effects"
         try:

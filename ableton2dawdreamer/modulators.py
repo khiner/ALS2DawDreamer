@@ -209,6 +209,13 @@ class Mappings:
                 raise ValueError(f"conflicting Remote mappings to {owner.tag}/{key}")
             if event == "BoolEvent":
                 bounds, base = [0, 1], float(value(node, "Manual") == "true")
+            elif owner.tag == "MxDeviceInstrument":
+                # A Max Timeable can have a normalized or macro-limited MIDI
+                # range. Modulation uses the enclosing parameter's domain.
+                param = next(p for p in owner.findall("ParameterList/ParameterList/*")
+                             if p.find("Timeable") is node)
+                bounds = [number(param, key) for key in ("MinValue", "MaxValue")]
+                base = number(node, "Manual")
             else:
                 bounds = [number(node, f"MidiControllerRange/{end}") for end in ("Min", "Max")]
                 base = number(node, "Manual")
