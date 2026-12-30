@@ -2,11 +2,13 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+import struct
 from tempfile import TemporaryDirectory
 import unittest
 
 from ableton2dawdreamer.portable import encode_assets, export, resolve_assets
 from tests import FIXTURES
+from tests.live_set_xml import read, save, set_value
 
 
 class PortableTests(unittest.TestCase):
@@ -101,6 +103,27 @@ class PortableTests(unittest.TestCase):
         (self.root / "dep.wav").write_bytes(b"modified dependent payload")
         with self.assertRaisesRegex(ValueError, "SHA-256 mismatch.*dep.wav"):
             resolve_assets(encoded, manifest, self.root)
+
+    def test_simpler_snap_uses_the_waveform_only_without_saved_markers(self):
+        tree = read(FIXTURES / "devices/Simpler.als")
+        ref = tree.find(".//OriginalSimpler//SampleRef/FileRef")
+        set_value(ref, "RelativePath", self.sample.name)
+        local = self.sample.parent / "song.als"
+        save(tree, local)
+        shutil.copyfile(FIXTURES.parents[1] / "examples/Samples/Glass.wav", self.sample)
+
+        def endpoint(output):
+            export(local, output)
+            bindings = json.loads((output / "assets.json").read_text())
+            self.assertEqual([entry["path"] for entry in bindings["files"].values()], [self.sample.name])
+            song = json.loads((output / "arrangement.json").read_text())
+            return song["tracks"][0]["instrument"]["end"]
+
+        # Glass.wav's original Live analysis puts the last interior marker at 13576.
+        self.assertEqual(endpoint(self.scratch / "estimated"), 13576)
+        sidecar = self.sample.with_suffix(".wav.asd")
+        sidecar.write_bytes(struct.pack("<2s5I", b"\x06I", 4, 0, 2000, 12000, 14400))
+        self.assertEqual(endpoint(self.scratch / "saved"), 12000)
 
     def test_export_contains_only_json_and_persists_render_geometry(self):
         source = FIXTURES / "sets" / "Arrangement Audio MIDI Holdout.als"

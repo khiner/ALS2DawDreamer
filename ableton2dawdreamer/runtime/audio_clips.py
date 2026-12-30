@@ -321,15 +321,13 @@ def mix_read(dest, audio, source, speed, gain, fade, *, elapsed=0, blend="linear
 
 
 def snap_boundaries(audio, source_rate):
-    """Find similar waveforms at successive rising crossings for Tones."""
-    from scipy.signal import correlate
-
+    """Estimate Live's waveform boundaries for Simpler Snap and Tones."""
     x = audio[0]
     width = max(1, int(.03 * source_rate))
     points = [0]
     while points[-1] + width < len(x):
         start = points[-1]
-        block = x[start:start + 2*width].astype(float)
+        block = x[start:start + 2*width]
         # Find the initial phase anywhere in the first window. Subsequent
         # matches must advance by more than half a window.
         first = width // 2 + 1 if start else 0
@@ -339,11 +337,20 @@ def snap_boundaries(audio, source_rate):
         if len(candidates) and candidates[0] > 0:
             if len(block) < 2*width:
                 block = np.pad(block, (0, 2*width - len(block)))
-            # Minimize squared distance without copying every candidate window.
-            dot = correlate(block, block[:width], mode="valid", method="fft")
-            energy = np.r_[0, np.cumsum(block * block)]
-            error = energy[width:] - energy[:-width] - 2 * dot
-            hop = candidates[np.argmin(error[candidates])]
+            windows = np.lib.stride_tricks.sliding_window_view(block, width)
+            # Accumulate squared differences in sample order to match Live on quiet tails.
+            # Keep the last tied crossing, even across batches of dense zero crossings.
+            best = np.inf
+            for i in range(0, len(candidates), 128):
+                offsets = candidates[i:i+128][::-1]
+                diff = windows[offsets]
+                diff -= block[:width]
+                np.square(diff, out=diff)
+                np.cumsum(diff, axis=1, out=diff)
+                costs = diff[:, -1]
+                k = costs.argmin()
+                if costs[k] <= best:
+                    best, hop = costs[k], int(offsets[k])
         points.append(start + hop)
     return np.array([*points, len(x)])
 

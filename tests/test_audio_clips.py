@@ -12,7 +12,7 @@ import numpy as np
 import soundfile as sf
 
 from ableton2dawdreamer.convert import ConversionError, parse
-from ableton2dawdreamer.runtime.audio_clips import pitched_read, resample, track_audio
+from ableton2dawdreamer.runtime.audio_clips import pitched_read, resample, snap_boundaries, track_audio
 from tests import FIXTURES
 from tests.live_set_xml import clip_envelope, set_value, signal_set
 from tests.test_render import convert_cli, render_cli
@@ -77,6 +77,11 @@ class AudioClipTests(unittest.TestCase):
         for rate in RATES:
             yield rate, self.render(project, rate)[:, 0]
         shutil.rmtree(project)
+
+    def test_snap_prefers_the_last_equally_good_crossing(self):
+        # Every period matches exactly, so each 30 ms window can advance in full.
+        audio = np.tile(np.array([0, .25, 0, -.25], dtype=np.float32), (1, 1440))
+        np.testing.assert_array_equal(snap_boundaries(audio, 48000), [0, 1440, 2880, 4320, 5760])
 
     def test_analysis_is_optional_and_edits_take_precedence(self):
         tree = warped_set((0, 0), (1, .25))

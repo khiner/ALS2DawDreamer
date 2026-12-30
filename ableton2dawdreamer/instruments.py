@@ -3,7 +3,6 @@
 from bisect import bisect_right
 from functools import partial
 import math
-from pathlib import Path
 
 from .analog import analog
 from .tension import tension
@@ -253,15 +252,17 @@ def drift(d, tempo=120, automation=()):
 
 
 def simpler_snap_end(sample, frames, begin, end):
-    """Resolve the saved stop flag against Live 12's sample analysis markers."""
-    path = Path(sample + ".asd")
-    if not path.is_file():
-        raise ValueError(f"Simpler/Player/Snap = true requires {path.name} beside {Path(sample).name}")
-    with path.open("rb") as stream:
-        points = snap_points(stream, frames)
+    """Use saved Live markers when available, otherwise analyze the sample."""
+    try:
+        with open(sample + ".asd", "rb") as stream:
+            points = snap_points(stream, frames)
+    except FileNotFoundError:
+        from .runtime.audio_clips import load_sample, snap_boundaries
+
+        points = snap_boundaries(*load_sample(sample))
     # Ignore the EOF sentinel and leave regions with fewer than two markers alone.
     stop = bisect_right(points, end, hi=len(points) - 1)
-    return points[stop-1] if stop >= 2 and points[stop-2] > begin else end
+    return int(points[stop-1]) if stop >= 2 and points[stop-2] > begin else end
 
 
 def simpler_fields(d):
