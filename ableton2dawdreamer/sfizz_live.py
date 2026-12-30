@@ -3,6 +3,7 @@
 import base64
 from pathlib import Path
 
+from .asset_paths import AssetLookup
 from .live_xml import value
 from .runtime.sfizz_state import (MAX_COMPONENT_BYTES, MULTI_CLASS_ID, STATE_FORMAT,
                                   STEREO_CLASS_ID, parse_component, repath_component)
@@ -77,16 +78,22 @@ def parse_sfizz(device, set_path, *, asset_root=None):
     if component is None:
         return None
     state = parse_component(component)
-    set_path = Path(set_path)
-    sfz = resolve_binding(set_path.parent, state.sfz_path, ".sfz")
+
+    def binding(kind, path, suffix):
+        if isinstance(set_path, AssetLookup):
+            path = set_path.resolve(kind, path)
+            return resolve_binding(set_path.root, str(path), suffix)
+        return resolve_binding(Path(set_path).parent, path, suffix)
+
+    sfz = binding("sfz", state.sfz_path, ".sfz")
     patch = {"kind": "sfizz", "sfz": str(sfz),
              "state": {"format": STATE_FORMAT, "version": state.version,
                        "data": base64.b64encode(repath_component(component, "", "")).decode("ascii")}}
     if asset_root is None:
-        set_directory = set_path.resolve().parent
+        set_directory = Path(set_path).resolve().parent
         asset_root = set_directory if sfz.is_relative_to(set_directory) else sfz.parent
     if dependencies := sfz_dependencies(sfz, asset_root):
         patch["sfz_dependencies"] = {key: str(path) for key, path in dependencies.items()}
     if state.scala_path:
-        patch["tuning_file"] = str(resolve_binding(set_path.parent, state.scala_path, ".scl"))
+        patch["tuning_file"] = str(binding("tuning", state.scala_path, ".scl"))
     return patch

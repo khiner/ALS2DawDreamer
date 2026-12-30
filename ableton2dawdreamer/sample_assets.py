@@ -5,6 +5,7 @@ from math import isfinite
 from pathlib import Path
 import struct
 
+from .asset_paths import AssetLookup, file_under_root
 from .live_xml import value
 
 
@@ -32,6 +33,14 @@ def project_root(parent):
 def sample_file(ref, set_path, *, aiff=False):
     if ref is None:
         raise ValueError("missing sample FileRef")
+    if isinstance(set_path, AssetLookup):
+        relative = value(ref, "RelativePath") if ref.find("RelativePath") is not None else None
+        path = set_path.resolve("sample", value(ref, "Path", ""), relative)
+        # Snap and warp can read adjacent Live analysis after sample lookup.
+        sidecar = Path(str(path) + ".asd")
+        if sidecar.is_symlink() or sidecar.exists():
+            file_under_root(set_path.root, sidecar)
+        return str(path), sample_info(path, aiff=aiff)
     if (any(value(ref, key, "") for key in ("LivePackId", "LivePackName"))
             or value(ref, "RelativePathType", "0") == "5"):
         raise ValueError("factory sample dependency")

@@ -190,6 +190,48 @@ class SfizzFileTests(unittest.TestCase):
                     sfz.write_text(text)
                     sfz_dependencies(sfz)
 
+    def test_export_resolves_component_paths_but_preserves_the_map_tree(self):
+        from ableton2dawdreamer.portable import export, resolve_assets
+
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        library = root / "library"
+        sfz, wave = _sample_map(library, [0.1] * 100)
+        include = sfz.with_name("layer.sfz")
+        sfz.rename(include)
+        sfz.write_text('#include "layer.sfz"\n')
+        scala = library / "scale.scl"
+        scala.write_text("Octave\n1\n2/1\n")
+        source = root / "song.als"
+        original = (r"D:\Maps\Pianø.sfz", "../scales/old.scl")
+        _write_set(source, live_device(component(*original)))
+        calls = []
+
+        def lookup(*, kind, path, relative_path):
+            calls.append((kind, path, relative_path))
+            return {"sfz": sfz, "tuning": scala}[kind].relative_to(library)
+
+        output = root / "portable"
+        export(source, output, asset_root=library, resolve_asset=lookup)
+        self.assertCountEqual(calls, [("sfz", original[0], None), ("tuning", original[1], None)])
+        song = json.loads((output / "arrangement.json").read_text())
+        manifest = json.loads((output / "assets.json").read_text())
+        instrument = resolve_assets(song, manifest, library)["tracks"][0]["instrument"]
+        self.assertEqual(instrument["sfz_dependencies"], {"layer.sfz": str(include), "../samples/tone.wav": str(wave)})
+        restored = parse_component(project_component(instrument, library))
+        self.assertEqual((restored.sfz_path, restored.scala_path), (str(sfz), str(scala)))
+
+        scala.write_text("not a scale")
+        with self.assertRaisesRegex(ConversionError, "Scala tuning"):
+            export(source, root / "invalid", asset_root=library, resolve_asset=lookup)
+        scala.rename(root / "outside.scl")
+        scala.symlink_to(root / "outside.scl")
+        with self.assertRaisesRegex(ConversionError, "escapes asset root"):
+            export(source, root / "invalid", asset_root=library, resolve_asset=lookup)
+        include.unlink()
+        with self.assertRaisesRegex(ConversionError, "missing SFZ dependency"):
+            export(source, root / "invalid", asset_root=library, resolve_asset=lookup)
+        self.assertFalse((root / "invalid").exists())
+
     def test_exports_from_set_outside_sample_library(self):
         from ableton2dawdreamer.portable import export
 

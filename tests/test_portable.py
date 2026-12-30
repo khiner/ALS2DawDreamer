@@ -5,7 +5,10 @@ import shutil
 import struct
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
+from xml.etree import ElementTree as ET
 
+from ableton2dawdreamer.convert import parse
 from ableton2dawdreamer.portable import encode_assets, export, resolve_assets
 from tests import FIXTURES
 from tests.live_set_xml import read, save, set_value
@@ -103,6 +106,85 @@ class PortableTests(unittest.TestCase):
         (self.root / "dep.wav").write_bytes(b"modified dependent payload")
         with self.assertRaisesRegex(ValueError, "SHA-256 mismatch.*dep.wav"):
             resolve_assets(encoded, manifest, self.root)
+
+    def test_export_uses_raw_live_paths_only_at_sample_lookup(self):
+        tree = read(FIXTURES / "devices/Simpler.als")
+        ref = tree.find(".//OriginalSimpler//SampleRef/FileRef")
+        absolute, relative = "/old/Glass α.wav", "./original.wav"
+        set_value(ref, "Path", absolute)
+        set_value(ref, "RelativePath", relative)
+        ET.SubElement(tree, "FileRef")  # Unused references must not trigger a lookup.
+        source = self.scratch / "song.als"
+        save(tree, source)
+        shutil.copyfile(FIXTURES.parents[1] / "examples/Samples/Glass.wav", self.sample)
+        (self.scratch / relative).write_bytes(b"not audio")
+        calls = []
+
+        def lookup(*, kind, path, relative_path):
+            calls.append((kind, path, relative_path))
+            return self.sample.relative_to(self.root)
+
+        stat = Path.stat
+
+        def guard(file, *args, **kwargs):
+            self.assertNotIn(file, (Path(absolute), self.scratch / relative))
+            return stat(file, *args, **kwargs)
+
+        output = self.scratch / "portable"
+        with patch.object(Path, "stat", guard):
+            export(source, output, asset_root=self.root, resolve_asset=lookup)
+        self.assertEqual(calls, [("sample", absolute, relative)])
+        song = json.loads((output / "arrangement.json").read_text())
+        manifest = json.loads((output / "assets.json").read_text())
+        instrument = resolve_assets(song, manifest, self.root)["tracks"][0]["instrument"]
+        self.assertEqual(instrument["sample"], str(self.sample))
+        self.assertEqual(instrument["end"], 13576)
+        with self.assertRaisesRegex(ValueError, "unreadable sample"):
+            export(source, self.scratch / "local", asset_root=self.root)
+
+        ref.remove(ref.find("RelativePath"))
+        save(tree, source)
+        parse(source, asset_root=self.root, resolve_asset=lookup)
+        self.assertEqual(calls[-1], ("sample", absolute, None))
+        outside = self.scratch / "outside.asd"
+        outside.touch()
+        self.sample.with_suffix(".wav.asd").symlink_to(outside)
+        with self.assertRaisesRegex(ValueError, "escapes asset root"):
+            parse(source, asset_root=self.root, resolve_asset=lookup)
+
+    def test_audio_clips_and_rack_samples_match_local_lookup(self):
+        root = FIXTURES.parents[1]
+        for name, saved, target in (
+            ("sets/Arrangement Audio MIDI Holdout.als", "Arrangement Audio Assets/Trigger Holdout.wav",
+             "tests/fixtures/sets/Arrangement Audio Assets/Trigger Holdout.wav"),
+            ("devices/Nested Racks.als", "../../../examples/Samples/Knock.wav", "examples/Samples/Knock.wav"),
+        ):
+            source = FIXTURES / name
+            calls = []
+
+            def lookup(*, kind, path, relative_path):
+                calls.append((kind, path, relative_path))
+                return Path(target)
+
+            with self.subTest(name=name):
+                self.assertEqual(parse(source, asset_root=root, resolve_asset=lookup), parse(source))
+                self.assertEqual(calls, [("sample", "", saved)] * 2)
+
+    def test_invalid_callback_results_never_fall_back_to_a_valid_local_file(self):
+        source = FIXTURES / "devices/Drum Sampler.als"
+        output = self.scratch / "invalid"
+        with self.assertRaisesRegex(ValueError, "asset_root"):
+            export(source, output, resolve_asset=lambda **kw: Path("kick.wav"))
+        outside = self.scratch / "outside.wav"
+        outside.write_bytes(b"not audio")
+        (self.root / "link").symlink_to(self.scratch, target_is_directory=True)
+        for result, error in ((self.sample, "root-relative"), (Path("a/../samples/Glass α.wav"), "root-relative"),
+                              (Path("../outside.wav"), "root-relative"), (Path("link/outside.wav"), "escapes"),
+                              (Path("missing.wav"), "cannot resolve"), (Path("samples"), "not a regular file"),
+                              (None, "root-relative")):
+            with self.subTest(result=result), self.assertRaisesRegex(ValueError, error):
+                export(source, output, asset_root=self.root, resolve_asset=lambda **kw: result)
+            self.assertFalse(output.exists())
 
     def test_simpler_snap_uses_the_waveform_only_without_saved_markers(self):
         tree = read(FIXTURES / "devices/Simpler.als")

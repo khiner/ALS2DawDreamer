@@ -19,6 +19,7 @@ import xml.etree.ElementTree as ET
 
 from . import analog, drum_synth, instruments, macros, midi_devices, modulators, physical, racks, resonators, sampler, tension
 from .runtime.racks import instruments as rack_instruments, strips as rack_strips
+from .asset_paths import AssetLookup, AssetResolver, root_dir
 from .audio_clips import AUDIO_ENVELOPES, append_audio_clip, freeze_clips
 from .audio_effects import AUTOMATION as DEVICE_AUTOMATION, automation_fields as effect_fields, parse_effect
 from .fx_delaylimit import delay_automation
@@ -621,10 +622,14 @@ def track_inputs(tracks, detector_ids):
     return modes, inputs, unsupported, senders
 
 
-def parse(path, *, asset_root=None, seed=0):
+def parse(path, *, asset_root=None, resolve_asset: AssetResolver | None = None, seed=0):
+    """Parse a Live Set using local paths or the same asset callback as portable.export."""
     path = Path(path).resolve()
     with gzip.open(path) as stream:
         root = ET.parse(stream).getroot()
+    if resolve_asset is not None:
+        asset_root = root_dir(asset_root)
+        path = AssetLookup(asset_root, resolve_asset)
     if not root.get("MinorVersion", "").startswith("12."):
         raise ValueError("expected a Live 12 Set")
     live = root.find("LiveSet")

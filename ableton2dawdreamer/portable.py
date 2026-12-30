@@ -5,6 +5,7 @@ import hashlib
 from pathlib import Path
 import re
 
+from .asset_paths import AssetResolver, file_under_root, relative_parts, root_dir
 from .convert import parse, project_output, write_json
 from .runtime.cli import render_settings
 from .runtime.racks import strips
@@ -35,38 +36,6 @@ def _asset_fields(song):
                 yield from instrument_fields(strip["instrument"])
 
 
-def _resolve(path):
-    try:
-        return path.resolve(strict=True)
-    except (OSError, RuntimeError) as error:
-        raise ValueError(f"cannot resolve {path}: {error}") from error
-
-
-def _root_dir(asset_root):
-    root = _resolve(Path(asset_root))
-    if not root.is_dir():
-        raise ValueError(f"asset root is not a directory: {root}")
-    return root
-
-
-def _file_under_root(root, path):
-    resolved = _resolve(path)
-    if not resolved.is_relative_to(root):
-        raise ValueError(f"asset escapes asset root: {path}")
-    if not resolved.is_file():
-        raise ValueError(f"asset is not a regular file: {path}")
-    return resolved
-
-
-def _relative_parts(path):
-    if not isinstance(path, str) or any(char in path for char in "\\:\x00"):
-        raise ValueError(f"expected a root-relative POSIX asset path: {path!r}")
-    parts = path.split("/")
-    if any(part in ("", ".", "..") for part in parts):
-        raise ValueError(f"expected a root-relative POSIX asset path: {path!r}")
-    return parts
-
-
 def _sha256(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
@@ -74,16 +43,16 @@ def _sha256(path):
 
 def encode_assets(song, asset_root):
     """Return a portable copy of a parsed Arrangement and its v1 asset manifest."""
-    root = _root_dir(asset_root)
+    root = root_dir(asset_root)
     portable = deepcopy(song)
     files = {}
     ids = {}
     for entry, key in _asset_fields(portable):
         source = Path(entry[key])
         if source not in ids:
-            resolved = _file_under_root(root, root / source)
+            resolved = file_under_root(root, root / source)
             relative = resolved.relative_to(root).as_posix()
-            _relative_parts(relative)
+            relative_parts(relative)
             asset_id = "asset-" + hashlib.sha256(relative.encode("utf-8")).hexdigest()
             ids[source] = asset_id
             if asset_id not in files:
@@ -101,7 +70,7 @@ def resolve_assets(song, manifest, asset_root):
     if (not isinstance(manifest, dict) or type(manifest.get("version")) is not int
             or manifest["version"] != 1 or not isinstance(manifest.get("files"), dict)):
         raise ValueError("expected a version 1 asset manifest with a files object")
-    root = _root_dir(asset_root)
+    root = root_dir(asset_root)
     resolved = deepcopy(song)
     paths = {}
     for entry, key in _asset_fields(resolved):
@@ -117,7 +86,7 @@ def resolve_assets(song, manifest, asset_root):
             digest = binding.get("sha256")
             if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
                 raise ValueError(f"expected a lowercase SHA-256 digest for asset {asset_id!r}")
-            path = _file_under_root(root, root.joinpath(*_relative_parts(binding.get("path"))))
+            path = file_under_root(root, root.joinpath(*relative_parts(binding.get("path"))))
             if _sha256(path) != digest:
                 raise ValueError(f"SHA-256 mismatch for asset {asset_id!r}: {binding['path']}")
             paths[asset_id] = str(path)
@@ -125,12 +94,20 @@ def resolve_assets(song, manifest, asset_root):
     return resolved
 
 
-def export(source, output, *, asset_root=None, seed=0, rate=None, tail=None, frames=None, start_beat=None, end_beat=None):
-    """Write arrangement.json and assets.json to a new directory without copying assets."""
+def export(source, output, *, asset_root=None, resolve_asset: AssetResolver | None = None, seed=0,
+           rate=None, tail=None, frames=None, start_beat=None, end_beat=None):
+    """Write arrangement.json and assets.json to a new directory without copying assets.
+
+    With an explicit asset_root, resolve_asset(*, kind, path, relative_path)
+    can replace local lookup. Return a Path relative to that root; see PORTABLE.md.
+    """
     settings = render_settings(rate, tail, frames, start_beat, end_beat)
     source = Path(source).resolve()
-    root = _root_dir(project_root(source.parent) if asset_root is None else asset_root)
-    arrangement, manifest = encode_assets(parse(source, asset_root=root, seed=seed), root)
+    if asset_root is None and resolve_asset is None:
+        asset_root = project_root(source.parent)
+    root = root_dir(asset_root)
+    song = parse(source, asset_root=root, resolve_asset=resolve_asset, seed=seed)
+    arrangement, manifest = encode_assets(song, root)
     if settings:
         arrangement["render"] = settings
     with project_output(output) as project:
