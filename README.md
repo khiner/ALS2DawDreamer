@@ -55,7 +55,7 @@ Device support depends on the saved controls. Turn off **Legacy Mode** in Operat
 
 **Drum Synth** supports the eight stock Max for Live instruments identified in Live 12.4.17’s DS Drum Rack, on their own or inside racks. The renderer uses Faust approximations and needs no Max installation. Keep MPE off. Edited patches and other revisions are unverified. Check tuning, transients, envelope lengths, noise, FM feedback and stereo spread by ear.
 
-Each instance plays one drum. A new key retriggers it at the incoming velocity. Simultaneous hits use the highest velocity. Pitch follows the device dial. Note length and sustain do not gate the sound. Rack choke groups still cut ringing hits. Decay and Clave repeat count are read at each strike. Arrangement automation and rack macros use the saved dial positions, which can differ from the displayed Hz, dB or percentage. For example, the factory Kick’s saved Pitch of 109.16 gives about 43.3 Hz.
+Each instance plays one drum. A new key retriggers it at the incoming velocity. Simultaneous hits use the highest velocity. Pitch follows the device dial. Note length and sustain do not gate the sound. Rack choke groups still cut ringing hits. Decay and Clave repeat count are read at each strike. Arrangement automation and rack macros use the saved dial positions, which can differ from the displayed Hz, dB or percentage. For example, a DS Kick Pitch setting of 132 settles at about 61 Hz in the renderer.
 
 **Audio Effect Rack** runs parallel chains on tracks, returns and Main. You can nest racks. Empty chains pass dry audio.
 
