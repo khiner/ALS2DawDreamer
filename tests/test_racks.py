@@ -18,6 +18,7 @@ from als2dawdreamer.runtime.macros import mapped, prepare
 from als2dawdreamer.runtime.midi import apply_midi
 from als2dawdreamer.runtime.racks import branches, selector_gain
 from tests import FIXTURES
+from tests.audio_compare import live_reference
 from tests.live_set_xml import envelope, field, rack, read, saved_device, set_value, signal_set
 from tests.test_device_routing import MovedProjectTest
 from tests.test_conversion import write_live_set
@@ -70,8 +71,8 @@ class Racks(unittest.TestCase):
             project = root / "moved set"
             shutil.move(root / "project", project)
             self.assertEqual(len(list((project / "samples").iterdir())), 1)
-            # RMS from the same patch in Live 12.4.17, including the 1 ms pad choke.
-            for rate, synth, pads in [(44100, .04475, [.00342, .04283]), (48000, .04477, [.00310, .03956])]:
+            # The synth levels come from Live 12.4.17. Pad levels use our generated knock.
+            for rate, synth, pads in [(44100, .04475, [.000482, .062482]), (48000, .04477, [.000429, .057705])]:
                 render_cli(project, root / "mix.wav", rate, "--tail", "0")
                 audio, sr = sf.read(root / "mix.wav")
                 self.assertEqual((sr, audio.shape), (rate, (rate*4, 2)))
@@ -81,7 +82,10 @@ class Racks(unittest.TestCase):
                 self.assertLess(abs(20*math.log10(np.mean(tone**2)**.5 / synth)), .5)
                 hit = audio[round(2.0625*rate):round(2.25*rate)]
                 np.testing.assert_allclose(np.mean(hit**2, axis=0)**.5, pads, atol=.00003)
-                self.assertLess(abs(hit[60:, 0]).max(), 1e-6)
+                # The right pad chokes the left pad over one millisecond.
+                choke = math.ceil(.001 * rate)
+                self.assertGreater(abs(hit[choke-1, 0]), 1e-6)
+                self.assertLess(abs(hit[choke:, 0]).max(), 1e-6)
                 self.assertGreater(abs(audio[3*rate:, 0]).max(), .1)
 
     def test_zones_precede_midi_effects_and_selector_controls_audio(self):
@@ -145,8 +149,11 @@ class Racks(unittest.TestCase):
             rack.find(".//MidiToAudioDeviceChain/Devices")[:] = [devices[0]]
             devices[0] = rack
         for rate, audio, _ in render_tree(tree):
-            reference = sf.read(FIXTURES / "audio" / str(rate) / "Operator Pitch Bend.aif")[0]
-            self.assertLess(np.linalg.norm(audio-reference)/np.linalg.norm(reference), .002)
+            plain = render_audio(parse(source), rate, tail=0)
+            np.testing.assert_allclose(audio, plain, atol=2e-6)
+            reference = live_reference(source.stem, rate)
+            if reference is not None:
+                self.assertLess(np.linalg.norm(audio-reference)/np.linalg.norm(reference), .002)
 
     def test_analog_retrigger_phase_and_tremolo(self):
         tree = isolated_analog(OscillatorWaveShape=0, FilterToggle=False, LFOToggle=True,

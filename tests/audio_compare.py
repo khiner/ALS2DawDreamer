@@ -1,4 +1,5 @@
-"""Convert and render saved Sets, compare both stereo channels on the Live timeline."""
+"""Convert and render saved Sets and optionally compare private stereo exports."""
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -8,6 +9,24 @@ import numpy as np
 import soundfile as sf
 
 HERE = Path(__file__).resolve().parent
+
+
+def live_reference(name, rate):
+    """Only read private exports on request. Fail if a requested file is missing."""
+    root = os.environ.get("A2DD_LIVE_REFERENCES")
+    if not root:
+        return None
+    path = Path(root) / str(rate) / f"{name}.aif"
+    if not path.is_file():
+        raise FileNotFoundError(f"Missing A2DD_LIVE_REFERENCES export: {path}")
+    audio, actual_rate = sf.read(path, always_2d=True)
+    if actual_rate != rate or audio.shape[1] != 2 or not len(audio) or not np.isfinite(audio).all():
+        raise ValueError(f"Expected finite stereo audio at {rate} Hz: {path}")
+    return audio
+
+
+def rms(audio):
+    return np.sqrt(np.mean(np.square(audio), axis=0))
 
 
 def compare(reference, candidate, start_frame):
@@ -23,7 +42,6 @@ def compare(reference, candidate, start_frame):
     metrics = []
     for channel in range(2):
         a, b = ref[:, channel], audio[:, channel]
-        rms = lambda x: float(np.sqrt(np.mean(x*x)))
         m = dict(reference_peak=float(max(abs(a))), render_peak=float(max(abs(b))),
                  reference_rms=rms(a), render_rms=rms(b), residual_rms=rms(b-a))
         for label, signal in (("reference", a), ("render", b)):

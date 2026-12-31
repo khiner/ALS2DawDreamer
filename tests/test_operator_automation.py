@@ -9,11 +9,12 @@ import soundfile as sf
 
 from als2dawdreamer.convert import convert
 from tests import FIXTURES
+from tests.audio_compare import live_reference, rms
 from tests.test_render import render_cli
 
 
 class OperatorAutomationTests(unittest.TestCase):
-    def test_operator_midi_envelope_routes_against_live(self):
+    def test_operator_midi_envelope_pitch_and_stereo_levels(self):
         name = "Operator MIDI Envelopes"
         path = FIXTURES / "instrument_probes" / f"{name}.als"
         with tempfile.TemporaryDirectory() as folder:
@@ -24,15 +25,15 @@ class OperatorAutomationTests(unittest.TestCase):
                 with self.subTest(rate=rate):
                     output = root / "controller.wav"
                     render_cli(project, output, rate)
-                    live = sf.read(FIXTURES / "audio" / str(rate) / f"{name}.aif")[0]
+                    live = live_reference(name, rate)
                     actual = sf.read(output)[0]
-                    for start in (.3, .53, 1.53, 2.53, 3.03):
+                    for start, left, right in ((.3, .12018, 0), (.53, .12013, 0), (1.53, .07544, 0),
+                                               (2.53, .03433, .11518), (3.03, .12007, .00535)):
                         section = slice(round(start*rate), round((start+.06)*rate))
-                        np.testing.assert_allclose(
-                            np.sqrt(np.mean(actual[section]**2, axis=0)),
-                            np.sqrt(np.mean(live[section]**2, axis=0)),
-                            atol=.0003,
-                        )
+                        levels = rms(actual[section])
+                        np.testing.assert_allclose(levels, [left, right], atol=.0003)
+                        if live is not None:
+                            np.testing.assert_allclose(levels, rms(live[section]), atol=.0003)
                     segment = actual[round(.53*rate):round(.61*rate), 0]
                     bins = np.fft.rfftfreq(16*rate, 1/rate)
                     spectrum = np.fft.rfft(segment*np.hanning(len(segment)), 16*rate)

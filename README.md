@@ -20,6 +20,8 @@ python converted/render.py mix.wav --rate 44100
 
 For larger examples, try [Four Voices](examples/Four%20Voices.als), [Sidebands](examples/Sidebands.als), or [Crosscurrent](examples/Crosscurrent.als). Keep the `examples/Samples` directory alongside the example Sets.
 
+Four Voices uses a synthesized chime and a percussive knock. Sidebands and Crosscurrent also use the knock. [The sample generator](examples/generate_samples.py) creates both original sounds entirely from oscillators and envelopes. Run `python examples/generate_samples.py` to rebuild the two WAVs.
+
 ## Portable export
 
 The package, command and Python imports now use `als2dawdreamer`. Reinstall from this checkout and update existing scripts. The `convert.py` entry point and portable project format are unchanged.
@@ -214,3 +216,11 @@ For the closest match, render unwarped clips at their source rate. Unity-gain pl
 ## Run the tests
 
 From the repository root, run `python -m pip install -r tests/requirements.txt && python -m unittest discover`. Regression fixtures are in `tests/fixtures/`. [Set `A2DD_SFIZZ_PLUGIN`](#sfizz) to enable native sfizz tests. Run those alone with `python -m unittest -v tests.test_sfizz.SfizzNativeTests`.
+
+The suite runs without Live or any reference exports. The audio tests use the example sounds and generate test signals in temporary directories. [The Arrangement fixtures](tests/audio_fixtures.py) supply a frequency sweep, a sustained tone, short hits and a sidechain trigger. [The reverse playback test](tests/test_simpler_playback.py) writes three steps in reverse order to a temporary WAV. The suite checks timing, pitch, stereo levels and harmonic amplitudes against expected behavior and measurements from ALS2DawDreamer renders.
+
+For additional Drift, Operator, mixer and effects comparisons, set `A2DD_LIVE_REFERENCES` to a directory containing `44100/` and `48000/` subdirectories. The tests specify the stereo AIFF names and excerpt windows. Missing or invalid references fail the requested comparisons. Keep private exports outside Git and use only recordings you have permission to use. For example, if you have these exports in the ignored `tests/fixtures/audio/` directory, run
+
+```sh
+A2DD_LIVE_REFERENCES="$PWD/tests/fixtures/audio" python -m unittest discover
+```

@@ -13,7 +13,9 @@ import soundfile as sf
 
 from als2dawdreamer.convert import parse
 from als2dawdreamer.runtime.render import render
+from examples.generate_samples import generate_samples
 from tests import FIXTURES
+from tests.audio_compare import live_reference, rms
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -49,6 +51,13 @@ def render_cli(project, output, rate, *options, cwd=None):
 
 
 class PortableProjectTests(unittest.TestCase):
+    def test_example_samples_are_reproducible(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            generate_samples(folder)
+            for name in ("Glass.wav", "Knock.wav"):
+                self.assertEqual((folder / name).read_bytes(), (ROOT / "examples/Samples" / name).read_bytes())
+
     def test_other_release_examples_convert_through_cli(self):
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
@@ -65,7 +74,7 @@ class PortableProjectTests(unittest.TestCase):
             source = folder / "source"
             samples = source / "Samples"
             samples.mkdir(parents=True)
-            for name in ("Glass.wav", "Glass.wav.asd", "Knock.wav"):
+            for name in ("Glass.wav", "Knock.wav"):
                 shutil.copyfile(ROOT / "examples/Samples" / name, samples / name)
             shutil.copyfile(ROOT / "examples/Four Voices.als", source / "song.als")
             original = folder / "original"
@@ -104,7 +113,7 @@ class PortableProjectTests(unittest.TestCase):
         name = "Mixer Fader and Send"
         rate = 48000
         source = FIXTURES / "sets" / (name + ".als")
-        reference, ref_rate = sf.read(FIXTURES / "audio" / str(rate) / (name + ".aif"))
+        reference = live_reference(name, rate)
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
             project = folder / "project"
@@ -112,14 +121,21 @@ class PortableProjectTests(unittest.TestCase):
             convert_cli(source, project, cwd=folder)
             render_cli(project, output, rate, cwd=folder)
             audio, actual_rate = sf.read(output)
-        self.assertEqual((ref_rate, actual_rate), (rate, rate))
-        self.assertEqual(reference.shape[1], 2)
-        self.assertGreaterEqual(len(audio), len(reference))
-        audio = audio[:len(reference)]
+        self.assertEqual(actual_rate, rate)
+        self.assertEqual(audio.shape[1], 2)
+        self.assertGreaterEqual(len(audio), 6 * rate)
+        audio = audio[:6 * rate]
         self.assertTrue(np.isfinite(audio).all())
-        np.testing.assert_array_less(np.sqrt(np.mean((audio - reference) ** 2, axis=0)), .00031)
-        np.testing.assert_allclose(np.linalg.norm(audio, axis=0) / np.linalg.norm(reference, axis=0),
-                                   1, atol=.001, rtol=0)
+        # Dry, automated fader and automated return, one beat per window.
+        levels = np.array([rms(beat) for beat in np.split(audio, 12)])
+        for channel in levels.T:
+            np.testing.assert_allclose(channel, [.11199, .11274, .11274, .09795,
+                                                 .04018, .06558, .06557, .09795,
+                                                 .03712, .06559, .06558, .09795], atol=.0001)
+        if reference is not None:
+            self.assertEqual(audio.shape, reference.shape)
+            np.testing.assert_array_less(rms(audio - reference), .00031)
+            np.testing.assert_allclose(rms(audio) / rms(reference), 1, atol=.001, rtol=0)
 
     def test_limiter_lookahead_aligns_parallel_paths_and_stems(self):
         song = parse(ROOT / "examples/Sine Send.als")

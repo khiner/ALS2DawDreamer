@@ -1,8 +1,9 @@
 """Check Simpler read speed under pitch bend and Re-Pitch."""
 
-import unittest
 from pathlib import Path
+import shutil
 from tempfile import TemporaryDirectory
+import unittest
 
 import numpy as np
 import soundfile as sf
@@ -28,27 +29,39 @@ class SimplerPlaybackTests(unittest.TestCase):
                 peak = np.argmax(abs(np.fft.rfft(audio*np.hanning(len(audio)), 4*rate))) / 4
                 self.assertAlmostEqual(peak, 440.5, delta=.25)
 
-    def test_native_reverse_trigger_against_live(self):
+    def test_native_reverse_trigger_plays_the_saved_file_in_order(self):
         name = "Simpler Native Reverse Trigger"
-        source = FIXTURES / "instrument_probes" / f"{name}.als"
-        track, = parse(source)["tracks"]
-        instrument = track["instrument"]
-        self.assertFalse(instrument.get("reverse"))
-        self.assertIn("warp_map", instrument)
-        self.assertTrue(instrument["sample"].endswith(" R.wav"))
         with TemporaryDirectory() as folder:
             root = Path(folder)
+            source = shutil.copyfile(FIXTURES / "instrument_probes" / f"{name}.als", root / f"{name}.als")
+            sample = root / "Simpler Native Reverse Assets" / name / "Glass R.wav"
+            sample.parent.mkdir(parents=True)
+            # Native reverse saves a reversed file. Reversing again would play the quiet step first.
+            signal = np.zeros(14400)
+            signal[3600:4800] = .25
+            signal[8400:9600] = -.5
+            signal[12000:13200] = .75
+            sf.write(sample, signal[::-1], 48000, subtype="FLOAT")
+            track, = parse(source)["tracks"]
+            instrument = track["instrument"]
+            self.assertFalse(instrument.get("reverse"))
+            self.assertIn("warp_map", instrument)
+            self.assertEqual(Path(instrument["sample"]), sample.resolve())
             project = root / "simpler"
             convert(source, project)
+            sample.unlink()
             output = root / "reverse.wav"
             for rate in (44100, 48000):
                 with self.subTest(rate=rate):
                     render_cli(project, output, rate, "--tail", "0", cwd=root)
-                    live, _ = sf.read(FIXTURES / "audio" / str(rate) / f"{name}.aif")
                     actual, _ = sf.read(output)
-                    self.assertEqual(actual.shape, live.shape)
-                    for start in (0, .7, 1.4):
-                        frames = slice(round(start * rate), round((start + .2) * rate))
-                        expected, generated = live[frames], actual[frames]
-                        relative_error = np.linalg.norm(generated - expected) / np.linalg.norm(expected)
-                        self.assertLess(20 * np.log10(relative_error), -25)
+                    self.assertEqual(actual.shape, (2 * rate, 2))
+                    # The first two 25 ms steps double in length. The last shortens after the warp marker.
+                    boundaries = [.05, .10, .20, .25, .376667, .3975]
+                    for start, peak in ((0, .26923), (.7, .24838), (1.4, .21141)):
+                        hit = actual[round(start * rate):round((start + .55) * rate)]
+                        for channel in hit.T:
+                            edges = np.flatnonzero(np.diff(abs(channel) > .01)) + 1
+                            np.testing.assert_allclose(edges / rate, boundaries, atol=5 / rate)
+                            centers = (edges[::2] + edges[1::2]) // 2
+                            np.testing.assert_allclose(channel[centers], [peak, -2 * peak / 3, peak / 3], atol=.0001)

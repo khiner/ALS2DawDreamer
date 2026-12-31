@@ -11,6 +11,7 @@ import soundfile as sf
 from als2dawdreamer.convert import ConversionError, convert, parse
 from als2dawdreamer.runtime.render import render
 from tests import FIXTURES
+from tests.audio_fixtures import arrangement_set
 from tests.live_set_xml import envelope, field, read, save, set_value, signal_set
 from tests.test_render import render_cli
 
@@ -120,17 +121,15 @@ class ArrangementMixer(unittest.TestCase):
             np.testing.assert_array_equal(self.audio(48000), level)
 
     def test_solo_preserves_pre_fx_detector(self):
-        self.tree = read(FIXTURES / "sets/Arrangement Audio MIDI Holdout.als")
-        assets = FIXTURES / "sets/Arrangement Audio Assets"
-        (self.root / assets.name).symlink_to(assets.resolve(), target_is_directory=True)
+        self.tree = read(arrangement_set(self.root, midi=True))
         trigger = self.tree.find("LiveSet/Tracks/AudioTrack")
         utility = read(FIXTURES / "devices/Utility.als").find(".//StereoGain")
         set_value(utility, "Gain", .02)
         trigger.find("DeviceChain/DeviceChain/Devices").append(utility)
         target = ".//Compressor2/SideChain/RoutedInput/Routable/Target"
         ducked = self.tree.find("LiveSet/Tracks/MidiTrack")
-        for tap, solo, rms in [("PostFxOut", False, .128263), ("PreFxOut", False, .078308),
-                               ("PreFxOut", True, .078300)]:
+        for tap, solo, rms in [("PostFxOut", False, .128261), ("PreFxOut", False, .078724),
+                               ("PreFxOut", True, .078721)]:
             set_value(ducked, MIXER+"SoloSink", solo)
             set_value(ducked, target, "AudioIn/Track.100/"+tap)
             for rate in (44100, 48000):

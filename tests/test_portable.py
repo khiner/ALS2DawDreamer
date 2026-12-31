@@ -11,6 +11,7 @@ from xml.etree import ElementTree as ET
 from als2dawdreamer.convert import parse
 from als2dawdreamer.portable import encode_assets, export, resolve_assets
 from tests import FIXTURES
+from tests.audio_fixtures import arrangement_set
 from tests.live_set_xml import read, save, set_value
 
 
@@ -138,7 +139,7 @@ class PortableTests(unittest.TestCase):
         manifest = json.loads((output / "assets.json").read_text())
         instrument = resolve_assets(song, manifest, self.root)["tracks"][0]["instrument"]
         self.assertEqual(instrument["sample"], str(self.sample))
-        self.assertEqual(instrument["end"], 13576)
+        self.assertEqual(instrument["end"], 13392)
         with self.assertRaisesRegex(ValueError, "unreadable sample"):
             export(source, self.scratch / "local", asset_root=self.root)
 
@@ -153,20 +154,19 @@ class PortableTests(unittest.TestCase):
             parse(source, asset_root=self.root, resolve_asset=lookup)
 
     def test_audio_clips_and_rack_samples_match_local_lookup(self):
-        root = FIXTURES.parents[1]
-        for name, saved, target in (
-            ("sets/Arrangement Audio MIDI Holdout.als", "Arrangement Audio Assets/Trigger Holdout.wav",
-             "tests/fixtures/sets/Arrangement Audio Assets/Trigger Holdout.wav"),
-            ("devices/Nested Racks.als", "../../../examples/Samples/Knock.wav", "examples/Samples/Knock.wav"),
+        trigger = "Arrangement Audio Assets/Trigger Holdout.wav"
+        for source, root, saved, target in (
+            (arrangement_set(self.scratch, midi=True), self.scratch, trigger, trigger),
+            (FIXTURES / "devices/Nested Racks.als", FIXTURES.parents[1],
+             "../../../examples/Samples/Knock.wav", "examples/Samples/Knock.wav"),
         ):
-            source = FIXTURES / name
             calls = []
 
             def lookup(*, kind, path, relative_path):
                 calls.append((kind, path, relative_path))
                 return Path(target)
 
-            with self.subTest(name=name):
+            with self.subTest(name=source.name):
                 self.assertEqual(parse(source, asset_root=root, resolve_asset=lookup), parse(source))
                 self.assertEqual(calls, [("sample", "", saved)] * 2)
 
@@ -201,14 +201,14 @@ class PortableTests(unittest.TestCase):
             song = json.loads((output / "arrangement.json").read_text())
             return song["tracks"][0]["instrument"]["end"]
 
-        # Glass.wav's original Live analysis puts the last interior marker at 13576.
-        self.assertEqual(endpoint(self.scratch / "estimated"), 13576)
+        # The synthesized chime's final interior crossing precedes the end of the file.
+        self.assertEqual(endpoint(self.scratch / "estimated"), 13392)
         sidecar = self.sample.with_suffix(".wav.asd")
         sidecar.write_bytes(struct.pack("<2s5I", b"\x06I", 4, 0, 2000, 12000, 14400))
         self.assertEqual(endpoint(self.scratch / "saved"), 12000)
 
     def test_export_contains_only_json_and_persists_render_geometry(self):
-        source = FIXTURES / "sets" / "Arrangement Audio MIDI Holdout.als"
+        source = arrangement_set(self.scratch, midi=True)
         output = self.scratch / "portable"
         export(source, output, rate=44100, tail=0, frames=100)
         self.assertEqual({file.name for file in output.iterdir()}, {"arrangement.json", "assets.json"})

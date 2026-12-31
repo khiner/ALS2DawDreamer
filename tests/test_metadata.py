@@ -11,6 +11,7 @@ from xml.etree import ElementTree as ET
 
 from als2dawdreamer.convert import ConversionError
 from als2dawdreamer.portable import export
+from tests.audio_fixtures import arrangement_set
 from tests.live_set_xml import FIXTURES, field, read, save, set_value
 
 
@@ -35,7 +36,7 @@ class MetadataTests(unittest.TestCase):
         return json.loads((self.output / "metadata.json").read_text())
 
     def test_one_parse_same_replay_inputs_and_untrimmed_audio_positions(self):
-        source = FIXTURES / "sets/Arrangement Audio MIDI Holdout.als"
+        source = arrangement_set(self.folder, midi=True)
         original = source.read_bytes()
         baseline = self.folder / "default"
         export(source, baseline, start_beat=2, end_beat=5)

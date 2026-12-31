@@ -1,14 +1,18 @@
 """Analytic effect checks on short stereo signals and two saved Live arrangements."""
 
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
 import dawdreamer as daw
 import numpy as np
+import soundfile as sf
 
 from als2dawdreamer.runtime.render import make_effect
 from als2dawdreamer.runtime.tails import effect_latency, effect_tail
 from tests import FIXTURES
-from tests.audio_compare import render as compare_live
+from tests.audio_compare import live_reference, rms
+from tests.test_render import convert_cli, render_cli
 
 RATES = (44100, 48000)
 
@@ -194,17 +198,29 @@ class EffectTests(unittest.TestCase):
             self.assertLess(spectrum[400], 1e-4)
 
     def test_live_arrangement_transients_and_detector_routing(self):
-        for name, residual, level in (
-            ("Muted Detector", .00004, .001),
-            ("Three Tap Automation", .0005, .003),
+        # Half-second windows cover the three detector taps and the stereo delay tail.
+        detector = [.22398, .09060, .15285, .16198, .22398, .22548,
+                    .22548, .19591, .11199, .11274, .11274, .09795]
+        delay = [(.02521, .02341), (.02064, .02115), (.02259, .02095),
+                 (.02847, .02808), (.000535, .000395), (0, 0), (0, 0), (0, 0)]
+        for name, levels, residual, level in (
+            ("Muted Detector", np.column_stack((detector, detector)), .00004, .001),
+            ("Three Tap Automation", delay, .0005, .003),
         ):
-            for rate in RATES:
-                with self.subTest(name=name, rate=rate):
-                    fixture = FIXTURES / "sets" / (name + ".als")
-                    reference = FIXTURES / "audio" / str(rate) / (name + ".aif")
-                    report = compare_live(fixture, reference, 0)
-                    self.assertEqual(report["rate"], rate)
-                    for channel in report["channels"]:
-                        self.assertLess(channel["residual_rms"], residual)
-                        self.assertAlmostEqual(channel["render_rms"] / channel["reference_rms"],
-                                               1, delta=level)
+            with TemporaryDirectory() as folder:
+                project, output = Path(folder) / "project", Path(folder) / "mix.wav"
+                convert_cli(FIXTURES / "sets" / f"{name}.als", project)
+                for rate in RATES:
+                    with self.subTest(name=name, rate=rate):
+                        render_cli(project, output, rate, cwd=folder)
+                        audio, actual_rate = sf.read(output, frames=len(levels) * (rate // 2))
+                        self.assertEqual(actual_rate, rate)
+                        self.assertEqual(audio.shape, (len(levels) * (rate // 2), 2))
+                        self.assertTrue(np.isfinite(audio).all())
+                        beats = np.split(audio, len(levels))
+                        np.testing.assert_allclose([rms(beat) for beat in beats], levels, atol=.00004)
+                        reference = live_reference(name, rate)
+                        if reference is not None:
+                            self.assertEqual(audio.shape, reference.shape)
+                            np.testing.assert_array_less(rms(audio - reference), residual)
+                            np.testing.assert_allclose(rms(audio) / rms(reference), 1, atol=level, rtol=0)

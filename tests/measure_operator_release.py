@@ -1,19 +1,22 @@
 """Estimate each sine's amplitude with and without a seventh note during release."""
 import json
+import os
 from pathlib import Path
 
 import numpy as np
 import soundfile as sf
 
-FIXTURES = Path(__file__).resolve().parent / "fixtures"
 PITCHES = (60, 66, 72, 78, 84, 90, 96)
 
 
-def measure(rate, audio_path=None):
-    if audio_path is None:
-        audio_path = FIXTURES / "audio" / str(rate) / "Operator Release Voices.aif"
+def measure(rate, audio_path):
     audio, sr = sf.read(audio_path)
-    assert sr == rate and len(audio) >= round(3.55 * rate) and audio.shape[1] == 2
+    assert sr == rate
+    return measure_audio(audio, rate)
+
+
+def measure_audio(audio, sr):
+    assert len(audio) >= round(3.55 * sr) and audio.shape[1] == 2
 
     def amplitudes(start, length=.02):
         frames = round(start * sr)
@@ -32,4 +35,8 @@ def measure(rate, audio_path=None):
 
 
 if __name__ == "__main__":
-    print(json.dumps({"pitches": PITCHES, "amplitudes": {r: measure(r) for r in (44100, 48000)}}, indent=2))
+    root = os.environ.get("A2DD_LIVE_REFERENCES")
+    if not root:
+        raise SystemExit("Set A2DD_LIVE_REFERENCES to your private reference directory.")
+    levels = {r: measure(r, Path(root) / str(r) / "Operator Release Voices.aif") for r in (44100, 48000)}
+    print(json.dumps({"pitches": PITCHES, "amplitudes": levels}, indent=2))

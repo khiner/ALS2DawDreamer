@@ -9,21 +9,18 @@ import numpy as np
 import soundfile as sf
 
 from als2dawdreamer.convert import convert
-from tests import FIXTURES
+from tests.audio_fixtures import arrangement_set
 from tests.live_set_xml import read, save, set_value
 from tests.test_render import render_cli
 
 
 class SampleFormatTests(unittest.TestCase):
     def test_relocated_projects_keep_and_render_flac_and_ogg(self):
-        sets = FIXTURES / "sets"
-        bank = sets / "Arrangement Audio Assets"
-        audio, rate = sf.read(bank / "Chirp Holdout.wav")
         for suffix in (".flac", ".ogg"):
             with self.subTest(suffix=suffix), TemporaryDirectory() as work:
                 folder = Path(work)
-                (folder / bank.name).symlink_to(bank, target_is_directory=True)
-                live = read(sets / "Arrangement Audio Holdout.als")
+                live = read(arrangement_set(folder))
+                audio, rate = sf.read(folder / "Arrangement Audio Assets/Chirp Holdout.wav")
                 clip = next(c for c in live.iter("AudioClip") if c.find("Name").get("Value") == "Trimmed chirp")
                 sample = folder / ("tone" + suffix)
                 sf.write(sample, audio, rate)

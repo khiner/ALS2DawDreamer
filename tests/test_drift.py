@@ -1,4 +1,4 @@
-"""Check Drift's basic envelope and clip controller playback against Live."""
+"""Check Drift's basic envelope and clip controller playback."""
 
 import unittest
 from pathlib import Path
@@ -11,6 +11,7 @@ from als2dawdreamer.convert import convert, parse
 from als2dawdreamer.instruments import drift
 from als2dawdreamer.runtime.voice_schedule import allocate, control_buffer
 from tests import FIXTURES
+from tests.audio_compare import live_reference, rms
 from tests.live_set_xml import read, set_value
 from tests.test_render import note_phases, render_audio, render_cli
 
@@ -20,10 +21,13 @@ class DriftMeasurements(unittest.TestCase):
         self.song = parse(FIXTURES / "devices/Drift.als")
         self.track = self.song["tracks"][0]
 
-    def check_level(self, actual, live):
-        expected = np.linalg.norm(live, axis=0)
-        self.assertGreater(min(expected), .01)
-        self.assertLess(max(abs(20 * np.log10(np.linalg.norm(actual, axis=0) / expected))), .5)
+    def check_level(self, actual, expected, live):
+        levels = rms(actual)
+        np.testing.assert_allclose(levels, expected, rtol=.02)
+        if live is not None:
+            self.assertEqual(live.shape, actual.shape)
+            self.assertGreater(min(np.linalg.norm(live, axis=0)), .01)
+            self.assertLess(max(abs(20 * np.log10(levels / rms(live)))), .5)
 
     def dry_voice(self, notes, seconds, **controls):
         self.track.update(effects=[], sends={}, notes=notes)
@@ -89,16 +93,17 @@ class DriftMeasurements(unittest.TestCase):
                       for t in (1.14, 1.18, 1.64, 1.79, 2.68, 2.78)]
             np.testing.assert_allclose(levels, [-31.13, -23.40, -40.54, -26.77, -28.46, -21.98], atol=.15)
 
-    def test_basic_profile_against_live(self):
+    def test_basic_profile_attack_release_and_retrigger(self):
         for rate in (44100, 48000):
             with self.subTest(rate=rate):
-                live = sf.read(FIXTURES / "audio" / str(rate) / "Drift.aif")[0]
-                actual = render_audio(self.song, rate, tail=0)[rate // 2:rate // 2 + len(live)]
-                for start, end in ((.05, .20), (.28, .40), (.45, .55), (1.05, 1.20)):
+                live = live_reference("Drift", rate)
+                actual = render_audio(self.song, rate, tail=0)[rate // 2:]
+                for start, end, level in ((.05, .20, .04831), (.28, .40, .01834),
+                                          (.45, .55, .00277), (1.05, 1.20, .04834)):
                     frames = slice(round(start * rate), round(end * rate))
-                    self.check_level(actual[frames], live[frames])
+                    self.check_level(actual[frames], level, None if live is None else live[frames])
 
-    def test_portable_drift_matches_live(self):
+    def test_portable_drift_controller_levels(self):
         rate = 44100
         name = "Drift Voice Controller Holdout"
         source = FIXTURES / "instrument_probes" / f"{name} GUI Saved.als"
@@ -112,14 +117,17 @@ class DriftMeasurements(unittest.TestCase):
             convert(source, project)
             output = root / "drift.wav"
             render_cli(project, output, rate, cwd=root)
-            live, _ = sf.read(FIXTURES / "audio" / str(rate) / f"{name} Excerpts.aif")
+            live = live_reference(f"{name} Excerpts", rate)
             actual, _ = sf.read(output)
             # Live packs the wheel, pressure, and dual-lane windows in slot order.
             # Each window starts .72 seconds and ends .85 seconds into its original three-second slot.
             excerpt_start = 0
-            for slot in (2, 3, 4):
+            for slot, level in ((2, .06198), (3, .11013), (4, .05900)):
                 with self.subTest(slot=slot):
                     frames = slice(round((3 * slot + .72) * rate), round((3 * slot + .85) * rate))
                     excerpt_end = excerpt_start + frames.stop - frames.start
-                    self.check_level(actual[frames], live[excerpt_start:excerpt_end])
+                    reference = None if live is None else live[excerpt_start:excerpt_end]
+                    self.check_level(actual[frames], level, reference)
                     excerpt_start = excerpt_end
+            if live is not None:
+                self.assertEqual(excerpt_start, len(live))

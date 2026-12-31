@@ -1,9 +1,10 @@
-"""Exercise portable Arrangement audio projects against Live exports."""
+"""Exercise portable Arrangement audio projects with synthetic stereo inputs."""
 
 from copy import deepcopy
 import json
 from pathlib import Path
 import shutil
+import struct
 from tempfile import TemporaryDirectory
 import unittest
 import xml.etree.ElementTree as ET
@@ -14,12 +15,13 @@ import soundfile as sf
 from als2dawdreamer.convert import ConversionError, parse
 from als2dawdreamer.runtime.audio_clips import pitched_read, resample, snap_boundaries, track_audio
 from tests import FIXTURES
+from tests.audio_compare import rms
+from tests.audio_fixtures import arrangement_set
 from tests.live_set_xml import clip_envelope, set_value, signal_set
 from tests.test_render import convert_cli, render_cli
 from tests.test_conversion import EXAMPLE, read_live_set, write_live_set
 
 SETS = FIXTURES / "sets"
-EXPORTS = FIXTURES / "audio"
 RATES = (44100, 48000)
 
 
@@ -30,10 +32,6 @@ def warped_set(*markers, **settings):
     for i, (beat, seconds) in enumerate(markers):
         ET.SubElement(nodes, "WarpMarker", Id=str(i), BeatTime=str(beat), SecTime=str(seconds))
     return tree
-
-
-def rms(signal):
-    return np.sqrt(np.mean(np.square(signal), axis=0))
 
 
 def beat_region(audio, rate, bpm, begin, end):
@@ -86,8 +84,15 @@ class AudioClipTests(unittest.TestCase):
     def test_analysis_is_optional_and_edits_take_precedence(self):
         tree = warped_set((0, 0), (1, .25))
         clip = tree.find(".//AudioClip")
-        for ext in (".wav", ".wav.asd"):
-            shutil.copyfile(EXAMPLE.parent / "Samples" / ("Glass" + ext), self.root / ("Signal" + ext))
+        sample = self.root / "Signal.wav"
+        sf.write(sample, np.tile([0, .25, 0, -.25], 3600), 48000, subtype="FLOAT")
+        # A periodic input has exact 30 ms boundaries. Add one onset at frame 1.
+        points = range(0, 14401, 1440)
+        header = struct.pack(f"<2sI{len(points)}I", b"\x06I", len(points), *points)
+        onsets = bytes(8) + struct.pack("<3If", 1, 1, 1, 1.)
+        event = b"\x01\x05" + bytes(8) + b"\x0aOnsetEvent" + bytes(22)
+        sidecar = self.root / "Signal.wav.asd"
+        sidecar.write_bytes(header + onsets + event + struct.pack("<I", sample.stat().st_size))
 
         saved = self.settings(tree)
         self.assertEqual(saved["onsets"], [1 / 48000])
@@ -100,7 +105,7 @@ class AudioClipTests(unittest.TestCase):
         set_value(clip, "Onsets/HasUserOnsets", True)
         ET.SubElement(clip.find("Onsets/UserOnsets"), "OnsetEvent", Time=".1")
         self.assertEqual(self.settings(tree)["onsets"], [.1])
-        (self.root / "Signal.wav.asd").write_bytes(b"incomplete")
+        sidecar.write_bytes(b"incomplete")
         self.assertNotIn("snap_points", self.settings(tree))
         set_value(clip, "WarpMode", 1)
         estimated = self.settings(tree)
@@ -351,8 +356,7 @@ class AudioClipTests(unittest.TestCase):
             self.assertEqual(np.argmax(abs(audio[0, center-10:center+10])), 10)
 
     def test_unsupported_beats_and_fade_shapes_identify_clip(self):
-        assets = "Arrangement Audio Assets"
-        (self.root / assets).symlink_to(SETS / assets)
+        source = arrangement_set(self.root)
         for clip_name, field, value in (
             ("Beats loop", "TransientResolution", "7"),
             ("Beats loop", "WarpMode", "4"),
@@ -360,71 +364,50 @@ class AudioClipTests(unittest.TestCase):
             ("Trimmed chirp", "Fades/FadeInCurveSkew", "1.5"),
         ):
             with self.subTest(field=field):
-                tree = read_live_set(SETS / "Arrangement Audio Holdout.als")
+                tree = read_live_set(source)
                 clip = next(c for c in tree.findall(".//AudioClip") if c.find("Name").get("Value") == clip_name)
                 clip.find(field).set("Value", value)
                 with self.assertRaisesRegex(ConversionError, f"Audio Clips.*{clip_name}.*{field.split('/')[-1]}"):
                     self.settings(tree)
 
-    def test_relocated_live_audio_holdout_timing_fades_and_warp(self):
-        name = "Arrangement Audio Holdout"
+    def test_relocated_audio_holdout_timing_fades_and_warp(self):
         bpm = 96
-        source = self.root / "source"
-        assets = source / "Arrangement Audio Assets"
-        assets.mkdir(parents=True)
-        for filename in ("Chirp Holdout.wav", "Hits Holdout.wav", "Sustain Holdout.wav"):
-            shutil.copyfile(SETS / assets.name / filename, assets / filename)
-        shutil.copyfile(SETS / (name + ".als"), source / "input.als")
+        source = arrangement_set(self.root / "source")
         original = self.root / "project"
-        convert_cli(source / "input.als", original)
+        convert_cli(source, original)
         project = original.rename(self.root / "moved project")
-        shutil.rmtree(source)
+        shutil.rmtree(source.parent)
         song = json.loads((project / "arrangement.json").read_text())
         self.assertEqual(song["tempo"], bpm)
         self.assertEqual(len(song["tracks"][0]["audio_clips"]), 5)
 
         for rate in RATES:
-            excerpts = EXPORTS / str(rate) / (name + " Excerpts.aif")
-            with self.subTest(rate=rate), sf.SoundFile(excerpts) as reference:
+            with self.subTest(rate=rate):
                 output = self.render(project, rate, tail=(24 - song["end"]) * 60 / bpm)
-                self.assertEqual(reference.samplerate, rate)
-                self.assertEqual(reference.channels, 2)
-                self.assertEqual(output.shape, (15 * rate, 2))  # Full Live export shape.
+                self.assertEqual(output.shape, (15 * rate, 2))
                 self.assertTrue(np.isfinite(output).all())
                 self.assertLess(np.max(abs(beat_region(output, rate, bpm, 3.9, 4.4))), 1e-6)
 
-                # The Live fixture concatenates these windows in comparison order.
-                for bounds in ((.75, 3.75), (5.75, 6.5)):
+                for bounds, levels in (((.75, 3.75), (.12830, .07618)), ((5.75, 6.5), (.13845, .07970))):
                     actual = beat_region(output, rate, bpm, *bounds)
-                    live = reference.read(len(actual))
-                    self.assertEqual(live.shape, actual.shape)
-                    np.testing.assert_array_less(rms(actual - live) / rms(live), .001)
+                    np.testing.assert_allclose(rms(actual), levels, rtol=.001)
 
-                for beat in (9.60, 10.30, 10.92, 12.356, 12.78, 14.10):
+                # The first three hit positions are explicit warp markers. Interpolate
+                # the fourth between 1.70 and 2.71 seconds, then check the loop repeat.
+                fourth = 9.28 + 2.2 + (2.38 - 1.70) * (3.5 - 2.2) / (2.71 - 1.70)
+                for beat, gain in ((9.60, .55), (10.30, .46), (10.92, .62), (fourth, .51),
+                                   (12.78, .55), (14.10, .62)):
                     with self.subTest(transient=beat):
                         center = round(beat * 60 / bpm * rate)
                         radius = round(.075 * rate)
-                        window = slice(center - radius, center + radius)
-                        actual = output[window]
-                        live = reference.read(len(actual))
-                        self.assertEqual(live.shape, actual.shape)
-                        live_peak = np.max(abs(live), axis=1)
-                        model_peak = np.max(abs(actual), axis=1)
-                        self.assertGreater(live_peak.max(), .08)
-                        self.assertGreater(model_peak.max(), .45 * live_peak.max())
-                        self.assertLess(model_peak.max(), 1.5 * live_peak.max())
-                        self.assertLessEqual(abs(np.argmax(live_peak) - np.argmax(model_peak)), 4)
+                        peak = np.max(abs(output[center-radius:center+radius]), axis=1)
+                        self.assertAlmostEqual(peak.max(), gain, delta=.12 * gain)
+                        self.assertAlmostEqual(np.argmax(peak), radius, delta=4)
 
-                actual = beat_region(output, rate, bpm, 17.5, 20.5)
-                live = reference.read(len(actual))
-                self.assertEqual(live.shape, actual.shape)
-                np.testing.assert_array_less(rms(actual - live) / rms(live), .001)
-                for channel in (0, 1):
-                    live_pitch = dominant_frequency(live[:, channel], rate)
-                    model_pitch = dominant_frequency(actual[:, channel], rate)
-                    self.assertAlmostEqual(live_pitch, 467, delta=2)
-                    self.assertLess(abs(1200 * np.log2(model_pitch / live_pitch)), 8)
-                self.assertEqual(reference.tell(), reference.frames)
+                tone = beat_region(output, rate, bpm, 17.5, 20.5)
+                np.testing.assert_allclose(rms(tone), np.array([.31, .17]) / np.sqrt(2), rtol=.001)
+                for channel in tone.T:
+                    self.assertAlmostEqual(dominant_frequency(channel, rate), 392, delta=.5)
 
     def test_audio_detector_taps_and_midi_stem(self):
         tree = read_live_set(SETS / "Arrangement Audio MIDI Holdout.als")

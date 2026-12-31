@@ -275,8 +275,6 @@ class ArrangementTests(unittest.TestCase):
                 local = Path(str(index)) / "same.wav"
                 (folder / local).parent.mkdir()
                 shutil.copyfile(source, folder / local)
-                if source.name == "Glass.wav":
-                    shutil.copyfile(source.with_suffix(".wav.asd"), folder / local.with_suffix(".wav.asd"))
                 ref.set("Value", local.as_posix())
             path = folder / "sample-test.als"
             write_live_set(tree, path)
