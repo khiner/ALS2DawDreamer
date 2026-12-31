@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 
 from .asset_paths import AssetResolver, file_under_root, relative_parts, root_dir
-from .convert import parse, project_output, write_json
+from .convert import _parse, project_output, write_json
 from .runtime.cli import render_settings
 from .runtime.racks import strips
 from .sample_assets import project_root
@@ -95,9 +95,10 @@ def resolve_assets(song, manifest, asset_root):
 
 
 def export(source, output, *, asset_root=None, resolve_asset: AssetResolver | None = None, seed=0,
-           rate=None, tail=None, frames=None, start_beat=None, end_beat=None):
+           rate=None, tail=None, frames=None, start_beat=None, end_beat=None, include_metadata=False):
     """Write arrangement.json and assets.json to a new directory without copying assets.
 
+    Set include_metadata to also save the source timeline in metadata.json.
     With an explicit asset_root, resolve_asset(*, kind, path, relative_path)
     can replace local lookup. Return a Path relative to that root; see PORTABLE.md.
     """
@@ -106,10 +107,13 @@ def export(source, output, *, asset_root=None, resolve_asset: AssetResolver | No
     if asset_root is None and resolve_asset is None:
         asset_root = project_root(source.parent)
     root = root_dir(asset_root)
-    song = parse(source, asset_root=root, resolve_asset=resolve_asset, seed=seed)
+    song, metadata = _parse(source, asset_root=root, resolve_asset=resolve_asset, seed=seed,
+                            include_metadata=include_metadata)
     arrangement, manifest = encode_assets(song, root)
     if settings:
         arrangement["render"] = settings
     with project_output(output) as project:
         write_json(project / "arrangement.json", arrangement)
         write_json(project / "assets.json", manifest)
+        if metadata is not None:
+            write_json(project / "metadata.json", metadata)

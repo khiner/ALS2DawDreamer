@@ -26,6 +26,7 @@ from .fx_delaylimit import delay_automation
 from .grooves import clip_groove, groove_pool
 from .live_xml import (ArrangementClip, automation_point, clip_targets, enabled_notes, fixed_tempo, integer,
                        midi_sidechain, number, sidechain_track, value)
+from .metadata import clip_metadata, meter_map, source_metadata, track_metadata
 from .runtime.instruments import validate_instrument_notes
 from .runtime.midi import retrigger
 from .runtime.parameters import EXTERNAL_BYPASS, OPERATOR_KNOBS, TENSION_KNOBS, clip_points, clip_segments
@@ -301,7 +302,7 @@ def device_owners(track):
             yield from device.iterfind(".//MixerDevice")
 
 
-def automation(track, mappings=None, clips=()):
+def automation(track, mappings=None, clips=(), *, meter_envelope=None):
     """Bind Arrangement and clip envelopes before specializing the signal path."""
     targets = {}
     fields = {}
@@ -327,6 +328,8 @@ def automation(track, mappings=None, clips=()):
     # A freeze prints the device chain. Only mixer automation remains live.
     mixer_targets = {n.get("Id") for n in track.iterfind(MIXER + "//AutomationTarget")} if frozen(track) else None
     for envelope in track.findall("AutomationEnvelopes/Envelopes/AutomationEnvelope"):
+        if envelope is meter_envelope:  # Already validated; meter doesn't change beat timing.
+            continue
         events = envelope.findall("Automation/Events/*")
         if not any(float(event.attrib["Time"]) >= 0 for event in events):
             continue
@@ -624,6 +627,11 @@ def track_inputs(tracks, detector_ids):
 
 def parse(path, *, asset_root=None, resolve_asset: AssetResolver | None = None, seed=0):
     """Parse a Live Set using local paths or the same asset callback as portable.export."""
+    song, _ = _parse(path, asset_root=asset_root, resolve_asset=resolve_asset, seed=seed, include_metadata=False)
+    return song
+
+
+def _parse(path, *, asset_root, resolve_asset, seed, include_metadata):
     path = Path(path).resolve()
     with gzip.open(path) as stream:
         root = ET.parse(stream).getroot()
@@ -647,7 +655,12 @@ def parse(path, *, asset_root=None, resolve_asset: AssetResolver | None = None, 
     global_groove = float(value(main, MIXER + "/GlobalGrooveAmount", "0"))
     grooves = groove_pool(live, global_groove)
     tracks = list(saved_tracks)
+    metadata = meter_envelope = None
     try:
+        if include_metadata:
+            meter_envelope, meters = meter_map(main)
+            source_tracks = {track: track_metadata(track) for track in tracks}
+            metadata = source_metadata(live, meters, source_tracks.values())
         mappings = modulators.Mappings((dev for track in [*tracks, main] for dev in device_owners(track)), seed)
     except ValueError as error:
         raise ConversionError(str(error)) from error
@@ -698,6 +711,8 @@ def parse(path, *, asset_root=None, resolve_asset: AssetResolver | None = None, 
                     if clip.tag != kind + "Clip":
                         raise ValueError(f"unsupported {track.tag} event {clip.tag}")
                     event = ArrangementClip(clip)
+                    if include_metadata:
+                        source_tracks[track]["clips"].append(clip_metadata(event, tempo))
                 except ValueError as error:
                     errors.append(_clip_error(name, clip, error))
                     continue
@@ -712,7 +727,7 @@ def parse(path, *, asset_root=None, resolve_asset: AssetResolver | None = None, 
             # Only a saved mute requires reading activator automation before pruning empty tracks.
             muted = (value(track, MIXER + "/Speaker", "true") == "false"
                      and value(track, MIXER + "/SoloSink", "false") != "true")
-            lanes = automation(track, mappings, clips) if muted else None
+            lanes = automation(track, mappings, clips, meter_envelope=meter_envelope) if muted else None
             if muted and "speaker" in lanes.get(track.find(MIXER), {}):
                 muted = False
             detector_source = track.get("Id") in detector_ids
@@ -738,7 +753,7 @@ def parse(path, *, asset_root=None, resolve_asset: AssetResolver | None = None, 
                              or any(device in mappings.sources for device in device_owners(track))):
                 continue
             if lanes is None:
-                lanes = automation(track, mappings, clips)
+                lanes = automation(track, mappings, clips, meter_envelope=meter_envelope)
             if track is not main and not (audible or midi_key_source or bus):
                 continue
             if not kind and not bus and track.tag not in ("MainTrack", "MasterTrack", "ReturnTrack"):
@@ -852,7 +867,7 @@ def parse(path, *, asset_root=None, resolve_asset: AssetResolver | None = None, 
         raise ConversionError(str(error)) from error
     if errors:
         raise ConversionError("\n".join(errors))
-    return song
+    return song, metadata
 
 
 def copy_runtime(project, kinds):

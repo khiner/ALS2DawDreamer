@@ -4,6 +4,39 @@
 
 Export can save `--rate`, `--start-beat`, `--end-beat`, `--tail`, and `--frames` in the arrangement's `render` object. Render flags override them. See `als2dawdreamer render --help` for output and stem options, or [sfizz playback](README.md#sfizz) for plug-in requirements.
 
+## Optional source timeline (Python)
+
+```python
+from als2dawdreamer.portable import export
+
+export("song.als", "portable", include_metadata=True)
+```
+
+This writes `metadata.json` from the same Set parse, alongside the unchanged `arrangement.json` and `assets.json`. Replay doesn't use it. The default is still a two-file export. Example sidecar:
+
+```json
+{
+  "version": 1,
+  "meters": [{"beat": 0, "numerator": 7, "denominator": 8}],
+  "locators": [{"beat": 3.5, "name": "Entry"}],
+  "scale": {"enabled": true, "root": 7, "scale_id": "1"},
+  "tracks": [{
+    "id": "MidiTrack12", "name": "Keys", "muted": false,
+    "clips": [{
+      "id": "0", "name": "Phrase", "start": 3.5, "end": 10.5,
+      "disabled": false, "loop": true, "loop_start": 0, "loop_end": 3.5,
+      "start_relative": 0, "scale": null
+    }]
+  }]
+}
+```
+
+- All positions use quarter-note beats, regardless of meter. `beat`, `start` and `end` are absolute, even for an excerpt. Clip intervals are `[start, end)`; gaps stay gaps. `loop_start` and `loop_end` are clip-local; `start_relative` is the signed offset from `loop_start`. Unwarped audio's local seconds are converted at the fixed Set tempo.
+- `meters` follows the main mixer time signature, not clip grids. An explicit event at zero wins over the negative-time initial value, which wins over the manual setting. Subsequent changes keep their saved beats. Only opt-in export accepts this validated meter automation; tempo changes and other unsupported automation still fail.
+- `tracks` follows the Set's track list, including groups, returns, muted tracks and tracks omitted from playback. String IDs match the corresponding portable tracks. Clip IDs are saved strings local to a track. Clips are original Arrangement placements in saved order, not Session slots, freeze recordings or expanded repetitions. `muted` reflects the saved track activator, not automation, solos, routing or actual audibility.
+- Project and clip `scale` record the saved switch, root pitch class (0 = C) and Live scale ID string. A disabled switch can retain settings. No key is inferred or inherited. Missing values are `null`; no known meters or locators gives an empty list. Invalid numeric positions or unsupported meter events fail export rather than inventing timing.
+- Treat saved names and IDs as untrusted text, not file paths, code or markup. The sidecar contains only the fields above, not device data, annotations or sample references.
+
 ## Resolving saved paths in Python
 
 When the Set and its assets come from different machines, pass `resolve_asset` and an explicit `asset_root` to `export`. The callback replaces local file lookup; it doesn't edit the Set. For example, use a catalog of known files rather than opening paths supplied by the Set:
