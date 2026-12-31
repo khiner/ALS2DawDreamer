@@ -6,10 +6,10 @@ import unittest
 import numpy as np
 import soundfile as sf
 
-from ableton2dawdreamer.convert import automation
-from ableton2dawdreamer.runtime.automation import operator_updates, physical_master
-from ableton2dawdreamer.runtime.render import render
-from ableton2dawdreamer.runtime.tails import effect_tail
+from als2dawdreamer.convert import automation
+from als2dawdreamer.runtime.automation import operator_updates, physical_master
+from als2dawdreamer.runtime.render import render
+from als2dawdreamer.runtime.tails import effect_tail
 from tests.live_set_xml import FIXTURES, envelope, read, set_value, signal_set
 from tests.test_device_routing import moved_project
 from tests.test_effects import process

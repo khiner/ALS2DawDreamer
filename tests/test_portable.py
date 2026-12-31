@@ -8,8 +8,8 @@ import unittest
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
-from ableton2dawdreamer.convert import parse
-from ableton2dawdreamer.portable import encode_assets, export, resolve_assets
+from als2dawdreamer.convert import parse
+from als2dawdreamer.portable import encode_assets, export, resolve_assets
 from tests import FIXTURES
 from tests.live_set_xml import read, save, set_value
 

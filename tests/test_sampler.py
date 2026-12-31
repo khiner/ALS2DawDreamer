@@ -9,8 +9,8 @@ import xml.etree.ElementTree as ET
 import numpy as np
 import soundfile as sf
 
-from ableton2dawdreamer.convert import parse
-from ableton2dawdreamer.runtime.sampler import render
+from als2dawdreamer.convert import parse
+from als2dawdreamer.runtime.sampler import render
 from tests.live_set_xml import FIXTURES, read, save, set_value
 from tests.test_render import convert_cli, render_cli
 
@@ -89,7 +89,7 @@ class SamplerTests(unittest.TestCase):
         self.assertEqual([abs(np.fft.rfft(pcm[i:i+960])).argmax() for i in (0, 4800, 9600)], [24, 12, 6])
 
     def test_reentering_velocity_layer_restarts_round_robin(self):
-        from ableton2dawdreamer.runtime.racks import instrument_notes
+        from als2dawdreamer.runtime.racks import instrument_notes
 
         patch = self.patch()
         patch.update(round_robin=0, reset_beats=0)

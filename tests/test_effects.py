@@ -5,8 +5,8 @@ import unittest
 import dawdreamer as daw
 import numpy as np
 
-from ableton2dawdreamer.runtime.render import make_effect
-from ableton2dawdreamer.runtime.tails import effect_latency, effect_tail
+from als2dawdreamer.runtime.render import make_effect
+from als2dawdreamer.runtime.tails import effect_latency, effect_tail
 from tests import FIXTURES
 from tests.audio_compare import render as compare_live
 

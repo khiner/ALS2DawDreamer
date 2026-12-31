@@ -11,8 +11,8 @@ import xml.etree.ElementTree as ET
 import numpy as np
 import soundfile as sf
 
-from ableton2dawdreamer.convert import ConversionError, parse
-from ableton2dawdreamer.runtime.audio_clips import pitched_read, resample, snap_boundaries, track_audio
+from als2dawdreamer.convert import ConversionError, parse
+from als2dawdreamer.runtime.audio_clips import pitched_read, resample, snap_boundaries, track_audio
 from tests import FIXTURES
 from tests.live_set_xml import clip_envelope, set_value, signal_set
 from tests.test_render import convert_cli, render_cli

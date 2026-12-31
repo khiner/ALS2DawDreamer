@@ -7,8 +7,8 @@ import unittest
 import numpy as np
 import soundfile as sf
 
-from ableton2dawdreamer.dynamic_tube import AUTOMATION, parse_effect
-from ableton2dawdreamer.runtime.render import render
+from als2dawdreamer.dynamic_tube import AUTOMATION, parse_effect
+from als2dawdreamer.runtime.render import render
 from tests.live_set_xml import saved_device
 from tests.test_device_routing import audio_track
 from tests.test_mix_stems import strip

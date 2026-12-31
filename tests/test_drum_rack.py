@@ -5,14 +5,14 @@ import unittest
 
 import soundfile as sf
 
-from ableton2dawdreamer.cli import main
-from ableton2dawdreamer.drum_rack import write_drum_rack
-from ableton2dawdreamer.instruments import simpler
-from ableton2dawdreamer.live_xml import value
-from ableton2dawdreamer.midi_devices import parse_midi
-from ableton2dawdreamer.runtime.instruments import layer_notes
-from ableton2dawdreamer.runtime.midi import apply_midi
-from ableton2dawdreamer.runtime.sampler import render as render_sampler
+from als2dawdreamer.cli import main
+from als2dawdreamer.drum_rack import write_drum_rack
+from als2dawdreamer.instruments import simpler
+from als2dawdreamer.live_xml import value
+from als2dawdreamer.midi_devices import parse_midi
+from als2dawdreamer.runtime.instruments import layer_notes
+from als2dawdreamer.runtime.midi import apply_midi
+from als2dawdreamer.runtime.sampler import render as render_sampler
 from tests.live_set_xml import FIXTURES, read, set_value
 
 
@@ -36,7 +36,9 @@ class DrumRackTests(unittest.TestCase):
             '<region> lovel=64 sample=Hard.wav volume=-6\n'
             '<group> key=Db2\n<region> sample=Hard.wav offset=10 end=999 transpose=2 tune=25\n')
         main(["drum-rack", str(self.sfz), str(self.rack), "--asset-root", str(self.root)])
-        a, b = read(self.rack).findall("./GroupDevicePreset/BranchPresets/DrumBranchPreset")
+        root = read(self.rack)
+        self.assertEqual(root.get("Creator"), "ALS2DawDreamer")
+        a, b = root.findall("./GroupDevicePreset/BranchPresets/DrumBranchPreset")
         self.assertEqual(value(a, "Name"), "Kick & Sub")
         self.assertEqual([value(p, "ZoneSettings/ReceivingNote") for p in (a, b)], ["92", "91"])
         for pad in (a, b):

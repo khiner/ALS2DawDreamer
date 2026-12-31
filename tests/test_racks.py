@@ -10,13 +10,13 @@ import unittest
 import numpy as np
 import soundfile as sf
 
-from ableton2dawdreamer.convert import ConversionError, automation, convert, parse
-from ableton2dawdreamer.portable import encode_assets, resolve_assets
-from ableton2dawdreamer.runtime.automation import activator_curve, selector_curves
-from ableton2dawdreamer.runtime.instruments import mono_control_buffer
-from ableton2dawdreamer.runtime.macros import mapped, prepare
-from ableton2dawdreamer.runtime.midi import apply_midi
-from ableton2dawdreamer.runtime.racks import branches, selector_gain
+from als2dawdreamer.convert import ConversionError, automation, convert, parse
+from als2dawdreamer.portable import encode_assets, resolve_assets
+from als2dawdreamer.runtime.automation import activator_curve, selector_curves
+from als2dawdreamer.runtime.instruments import mono_control_buffer
+from als2dawdreamer.runtime.macros import mapped, prepare
+from als2dawdreamer.runtime.midi import apply_midi
+from als2dawdreamer.runtime.racks import branches, selector_gain
 from tests import FIXTURES
 from tests.live_set_xml import envelope, field, rack, read, saved_device, set_value, signal_set
 from tests.test_device_routing import MovedProjectTest

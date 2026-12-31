@@ -6,8 +6,8 @@ import unittest
 import numpy as np
 import soundfile as sf
 
-from ableton2dawdreamer.convert import ConversionError, parse
-from ableton2dawdreamer.runtime.routing import MidiRouting, routing_plan, solo_mix
+from als2dawdreamer.convert import ConversionError, parse
+from als2dawdreamer.runtime.routing import MidiRouting, routing_plan, solo_mix
 from tests import FIXTURES
 from tests.live_set_xml import clip_envelope, read, save, set_value, signal_set
 from tests.test_device_routing import moved_project

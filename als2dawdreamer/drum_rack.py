@@ -341,7 +341,7 @@ def write_drum_rack(sfz, output, *, asset_root=None):
         raise ValueError("Drum Rack output must end in .adg")
     pads, labels, chokes, macros, switches, warnings = drum_map(sfz, asset_root)
     root = ET.Element("Ableton", MajorVersion="5", MinorVersion="12.0_12402", SchemaChangeCount="5",
-                      Creator="Ableton2DawDreamer")
+                      Creator="ALS2DawDreamer")
     rack = ET.SubElement(root, "GroupDevicePreset")
     drum = _device(rack, "DrumGroupDevice")
     _fields(drum, UserName=output.stem)

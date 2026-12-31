@@ -7,10 +7,10 @@ from unittest import mock
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from ableton2dawdreamer.live_xml import ArrangementClip
-from ableton2dawdreamer.convert import ConversionError, add_controller_lanes, clip_notes, convert, midi_targets, parse
-from ableton2dawdreamer.runtime.routing import MidiRouting
-from ableton2dawdreamer.grooves import groove_pool
+from als2dawdreamer.live_xml import ArrangementClip
+from als2dawdreamer.convert import ConversionError, add_controller_lanes, clip_notes, convert, midi_targets, parse
+from als2dawdreamer.runtime.routing import MidiRouting
+from als2dawdreamer.grooves import groove_pool
 from tests import FIXTURES
 from tests.live_set_xml import clip_envelope, field, read as read_live_set, set_value
 
@@ -300,7 +300,7 @@ class ArrangementTests(unittest.TestCase):
     def test_interrupted_project_write(self):
         with tempfile.TemporaryDirectory() as temp:
             output = Path(temp) / "project"
-            with mock.patch("ableton2dawdreamer.convert.shutil.copytree", side_effect=KeyboardInterrupt):
+            with mock.patch("als2dawdreamer.convert.shutil.copytree", side_effect=KeyboardInterrupt):
                 with self.assertRaises(KeyboardInterrupt):
                     convert(EXAMPLE, output)
             self.assertEqual(list(Path(temp).iterdir()), [])

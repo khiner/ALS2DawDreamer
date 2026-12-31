@@ -8,8 +8,8 @@ from xml.etree import ElementTree as ET
 import numpy as np
 import soundfile as sf
 
-from ableton2dawdreamer.convert import ConversionError, convert, parse
-from ableton2dawdreamer.runtime.render import render
+from als2dawdreamer.convert import ConversionError, convert, parse
+from als2dawdreamer.runtime.render import render
 from tests import FIXTURES
 from tests.live_set_xml import envelope, field, read, save, set_value, signal_set
 from tests.test_render import render_cli

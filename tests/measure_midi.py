@@ -3,11 +3,11 @@ from collections import Counter, defaultdict
 import gzip
 import xml.etree.ElementTree as ET
 
-from ableton2dawdreamer.live_xml import ArrangementClip
-from ableton2dawdreamer.convert import clip_notes
-from ableton2dawdreamer.live_xml import fixed_tempo, value
-from ableton2dawdreamer.midi_devices import parse_midi
-from ableton2dawdreamer.runtime.midi import UnboundedNoteEcho, apply_midi
+from als2dawdreamer.live_xml import ArrangementClip
+from als2dawdreamer.convert import clip_notes
+from als2dawdreamer.live_xml import fixed_tempo, value
+from als2dawdreamer.midi_devices import parse_midi
+from als2dawdreamer.runtime.midi import UnboundedNoteEcho, apply_midi
 
 CLIPS = "DeviceChain/MainSequencer/ClipTimeable/ArrangerAutomation/Events/MidiClip"
 

@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 
-from ableton2dawdreamer.runtime.tails import effect_latency, effect_tail
+from als2dawdreamer.runtime.tails import effect_latency, effect_tail
 from tests.test_effects import RATES, impulse, process
 
 

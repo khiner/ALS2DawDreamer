@@ -8,9 +8,9 @@ import xml.etree.ElementTree as ET
 import numpy as np
 import soundfile as sf
 
-from ableton2dawdreamer.convert import ConversionError, convert, parse
-from ableton2dawdreamer.live_xml import value
-from ableton2dawdreamer.runtime.macros import prepare
+from als2dawdreamer.convert import ConversionError, convert, parse
+from als2dawdreamer.live_xml import value
+from als2dawdreamer.runtime.macros import prepare
 from tests.drum_synth_set import drum_set
 from tests.live_set_xml import clip_envelope, envelope, save, set_value
 from tests.test_render import render_audio, render_cli

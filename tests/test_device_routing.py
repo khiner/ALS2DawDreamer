@@ -11,10 +11,10 @@ import dawdreamer as daw
 import numpy as np
 import soundfile as sf
 
-from ableton2dawdreamer.convert import ConversionError, parse
-from ableton2dawdreamer.runtime.automation import automate, effect_automation_block
-from ableton2dawdreamer.runtime.render import activity_starts
-from ableton2dawdreamer.runtime.routing import routing_plan
+from als2dawdreamer.convert import ConversionError, parse
+from als2dawdreamer.runtime.automation import automate, effect_automation_block
+from als2dawdreamer.runtime.render import activity_starts
+from als2dawdreamer.runtime.routing import routing_plan
 from tests.live_set_xml import envelope, insert, read, save, set_value, signal_set
 from tests.test_mix_stems import strip
 from tests.test_render import ROOT, convert_cli, render_audio, render_cli

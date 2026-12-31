@@ -1,2 +1,2 @@
--r ../ableton2dawdreamer/runtime/requirements.txt
+-r ../als2dawdreamer/runtime/requirements.txt
 scipy==1.18.1

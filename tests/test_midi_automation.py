@@ -6,10 +6,10 @@ import unittest
 import numpy as np
 import soundfile as sf
 
-from ableton2dawdreamer.convert import automation
-from ableton2dawdreamer.midi_devices import parse_midi
-from ableton2dawdreamer.runtime import macros
-from ableton2dawdreamer.runtime.midi import apply_midi
+from als2dawdreamer.convert import automation
+from als2dawdreamer.midi_devices import parse_midi
+from als2dawdreamer.runtime import macros
+from als2dawdreamer.runtime.midi import apply_midi
 from tests.live_set_xml import FIXTURES, read, set_value
 from tests.test_automation import automate
 from tests.test_device_routing import moved_project
@@ -165,7 +165,7 @@ class MidiAutomationTests(unittest.TestCase):
 
     def test_lfo_remote_reaches_the_note_scheduler(self):
         from tests.test_modulators import LFO, modulator
-        from ableton2dawdreamer.runtime import modulators
+        from als2dawdreamer.runtime import modulators
 
         tree = read(FIXTURES/"devices/Pitch.als")
         devices = tree.find(".//MidiTrack/DeviceChain/DeviceChain/Devices")

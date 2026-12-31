@@ -8,8 +8,8 @@ import unittest
 import numpy as np
 import soundfile as sf
 
-from ableton2dawdreamer.convert import parse
-from ableton2dawdreamer.runtime.render import render
+from als2dawdreamer.convert import parse
+from als2dawdreamer.runtime.render import render
 from tests.test_render import ROOT, convert_cli, render_cli
 
 

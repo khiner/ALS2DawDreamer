@@ -1,4 +1,4 @@
-from ableton2dawdreamer.convert import main
+from als2dawdreamer.convert import main
 
 
 if __name__ == "__main__":

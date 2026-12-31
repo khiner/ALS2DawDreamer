@@ -1,6 +1,8 @@
-# Ableton2DawDreamer
+# ALS2DawDreamer
 
 Convert the Arrangement from a saved Ableton Live 12 Set (`.als`) into an editable [DawDreamer](https://github.com/dbraun/DawDreamer) project. The converter reads MIDI and audio clips, supported devices, and mixer routing. The generated project runs without Ableton Live. Python schedules MIDI and Faust approximates Live’s instruments and audio effects.
+
+ALS2DawDreamer is an independent project. Ableton AG does not sponsor or endorse it. Ableton, Live and the [other Ableton marks](https://www.ableton.com/en/legal/trademark-list/) mentioned here are trademarks of Ableton AG.
 
 ## Quickstart
 
@@ -9,7 +11,7 @@ Run these commands from the repository root with Python 3.12.
 ```sh
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r ableton2dawdreamer/runtime/requirements.txt
+python -m pip install -r als2dawdreamer/runtime/requirements.txt
 python convert.py "examples/Sine Send.als" converted
 python converted/render.py mix.wav --rate 44100
 ```
@@ -20,10 +22,12 @@ For larger examples, try [Four Voices](examples/Four%20Voices.als), [Sidebands](
 
 ## Portable export
 
+The package, command and Python imports now use `als2dawdreamer`. Reinstall from this checkout and update existing scripts. The `convert.py` entry point and portable project format are unchanged.
+
 ```sh
 python -m pip install '.[render]'
-ableton2dawdreamer export examples/Crosscurrent.als portable
-ableton2dawdreamer render portable/arrangement.json --assets portable/assets.json --asset-root examples --output mix.wav
+als2dawdreamer export examples/Crosscurrent.als portable
+als2dawdreamer render portable/arrangement.json --assets portable/assets.json --asset-root examples --output mix.wav
 ```
 
 Portable export writes the arrangement and asset references without copying samples or the renderer. See [portable projects](PORTABLE.md) for options and the file format.
@@ -130,7 +134,7 @@ Compressor, Glue Compressor, Multiband Dynamics, Gate, and Auto Filter can use a
 - On a connected MIDI receiver, **Monitor In** replaces local clips with incoming MIDI. Armed **Auto** plays both. **Off** and unarmed **Auto** play only local clips. External MIDI input, device-specific destinations and feedback loops are unsupported.
 - On a MIDI track that produces audio, place MIDI effects before one supported instrument and audio effects after it. Keep per-note expression only on tracks where every instrument is Sampler.
 - MIDI clips use the saved Groove Pool pattern, including quantization, timing, velocity, random timing and global amount. Trims skip earlier attacks. Loop wraps cut sustained notes, except pickups that start before the loop and extend past its end.
-- Conversion writes one repeatable take into the editable notes. Note probability and velocity deviation reroll on each loop, while groove timing repeats. **Play All** and **Play One** use the group’s chance once per pass. A successful draw plays all members or picks one at random. Pass `--seed 42` to `convert.py` or `ableton2dawdreamer export` to change the take (default `0`). Random choices can differ from Live.
+- Conversion writes one repeatable take into the editable notes. Note probability and velocity deviation reroll on each loop, while groove timing repeats. **Play All** and **Play One** use the group’s chance once per pass. A successful draw plays all members or picks one at random. Pass `--seed 42` to `convert.py` or `als2dawdreamer export` to change the take (default `0`). Random choices can differ from Live.
 - Keep local, nonempty mono or stereo source files available at conversion time. Arrangement audio clips, Sampler and Impulse accept WAV, AIFF, FLAC, and Ogg. Simpler and Drum Sampler accept WAV, FLAC, and Ogg. Replace factory-pack sample references with local files.
 - **Simpler Snap** uses Live’s `.asd` markers when present. Without the sidecar, the converter estimates the sample end from the waveform. Check the endpoint by ear if precise timing matters. Replay uses the saved bounds and never needs the `.asd`.
 - For Arrangement audio, keep **Hi-Q** on. Clips support trims, gain, coarse and fine pitch, default and custom fades, and crossfades between touching clips. With Warp off, transposition changes playback speed and clip envelopes stay inactive.
@@ -149,7 +153,7 @@ Build a native Live 12 Drum Rack from an sfizz drum map without installing the p
 
 ```sh
 python -m pip install .
-ableton2dawdreamer drum-rack "Kit.sfz" "Kit.adg"
+als2dawdreamer drum-rack "Kit.sfz" "Kit.adg"
 ```
 
 Drag the new `.adg` onto a MIDI track. Each mapped note gets a pad. Multisampled or looping voices use Sampler. Other single samples use Simpler in Classic mode. SFZ C4 is MIDI 60, displayed as C3 in Live.

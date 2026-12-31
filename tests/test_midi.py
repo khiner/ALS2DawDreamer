@@ -4,11 +4,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from ableton2dawdreamer.live_xml import ArrangementClip
-from ableton2dawdreamer.convert import ConversionError, clip_notes, parse
-from ableton2dawdreamer.midi_devices import TYPES, parse_midi
-from ableton2dawdreamer.runtime.midi import apply_midi
-from ableton2dawdreamer.runtime.performance import pedal_releases, sustain
+from als2dawdreamer.live_xml import ArrangementClip
+from als2dawdreamer.convert import ConversionError, clip_notes, parse
+from als2dawdreamer.midi_devices import TYPES, parse_midi
+from als2dawdreamer.runtime.midi import apply_midi
+from als2dawdreamer.runtime.performance import pedal_releases, sustain
 from tests import FIXTURES
 from tests.live_set_xml import read, save
 from tests.measure_midi import midi, seeded

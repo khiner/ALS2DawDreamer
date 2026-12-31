@@ -6,8 +6,8 @@ import xml.etree.ElementTree as ET
 import numpy as np
 import soundfile as sf
 
-from ableton2dawdreamer.convert import ConversionError, parse
-from ableton2dawdreamer.runtime import macros, modulators
+from als2dawdreamer.convert import ConversionError, parse
+from als2dawdreamer.runtime import macros, modulators
 from tests import FIXTURES
 from tests.live_set_xml import clip_envelope, envelope, field, rack, read, save, set_value, signal_set
 from tests.test_conversion import example_midi

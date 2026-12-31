@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 
-from ableton2dawdreamer.glue import parse_effect
+from als2dawdreamer.glue import parse_effect
 from tests.live_set_xml import saved_device
 from tests.test_effects import process
 

@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "ableton2dawdreamer"
+name = "als2dawdreamer"
 version = "0.1.0"
 description = "Convert Ableton Live Arrangements into editable DawDreamer projects"
 readme = "README.md"
@@ -14,12 +14,15 @@ dependencies = ["soundfile>=0.12,<1", "numpy>=1.26"]
 [project.optional-dependencies]
 render = ["dawdreamer==0.9.0", "scipy>=1.12,<2"]
 
+[project.urls]
+Repository = "https://github.com/khiner/ALS2DawDreamer"
+
 [project.scripts]
-ableton2dawdreamer = "ableton2dawdreamer.cli:main"
+als2dawdreamer = "als2dawdreamer.cli:main"
 
 [tool.setuptools]
-packages = ["ableton2dawdreamer", "ableton2dawdreamer.runtime"]
+packages = ["als2dawdreamer", "als2dawdreamer.runtime"]
 include-package-data = false
 
 [tool.setuptools.package-data]
-"ableton2dawdreamer.runtime" = ["*.dsp", "*.lib", "requirements.txt"]
+"als2dawdreamer.runtime" = ["*.dsp", "*.lib", "requirements.txt"]

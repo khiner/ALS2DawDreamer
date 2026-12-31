@@ -6,10 +6,10 @@ import unittest
 import numpy as np
 import soundfile as sf
 
-from ableton2dawdreamer.physical import corpus, collision
-from ableton2dawdreamer.runtime.midi_sidechain import tuning
-from ableton2dawdreamer.runtime.physical import strike_notes
-from ableton2dawdreamer.runtime.render import render
+from als2dawdreamer.physical import corpus, collision
+from als2dawdreamer.runtime.midi_sidechain import tuning
+from als2dawdreamer.runtime.physical import strike_notes
+from als2dawdreamer.runtime.render import render
 from tests import FIXTURES
 from tests.live_set_xml import envelope, read, saved_device
 from tests.test_device_routing import audio_track, moved_project

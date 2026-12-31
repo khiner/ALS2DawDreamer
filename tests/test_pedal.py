@@ -7,7 +7,7 @@ import unittest
 import numpy as np
 import soundfile as sf
 
-from ableton2dawdreamer.pedal import AUTOMATION, parse_effect
+from als2dawdreamer.pedal import AUTOMATION, parse_effect
 from tests.live_set_xml import envelope, saved_device, signal_set
 from tests.test_device_routing import moved_project
 from tests.test_effects import process

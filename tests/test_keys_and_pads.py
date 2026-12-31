@@ -6,8 +6,8 @@ import unittest
 import numpy as np
 import soundfile as sf
 
-from ableton2dawdreamer.instruments import ELECTRIC_KNOBS
-from ableton2dawdreamer.runtime.impulse import filter_audio, playback, strike
+from als2dawdreamer.instruments import ELECTRIC_KNOBS
+from als2dawdreamer.runtime.impulse import filter_audio, playback, strike
 from tests import FIXTURES
 from tests.live_set_xml import envelope, field, rack, read, saved_device
 from tests.test_device_routing import moved_project

@@ -7,8 +7,8 @@ import unittest
 import numpy as np
 import soundfile as sf
 
-from ableton2dawdreamer.audio_effects import parse_effect
-from ableton2dawdreamer.runtime.render import render
+from als2dawdreamer.audio_effects import parse_effect
+from als2dawdreamer.runtime.render import render
 from tests.live_set_xml import envelope, insert, read, saved_device, set_value
 from tests.test_device_routing import audio_track, moved_project
 from tests.test_effects import RATES, process

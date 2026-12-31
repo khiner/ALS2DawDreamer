@@ -2,7 +2,7 @@
 
 import unittest
 
-from ableton2dawdreamer.runtime.voice_schedule import allocate, control_buffer
+from als2dawdreamer.runtime.voice_schedule import allocate, control_buffer
 
 
 class OperatorPolyphonyTests(unittest.TestCase):

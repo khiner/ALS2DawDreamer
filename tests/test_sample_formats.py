@@ -8,7 +8,7 @@ import unittest
 import numpy as np
 import soundfile as sf
 
-from ableton2dawdreamer.convert import convert
+from als2dawdreamer.convert import convert
 from tests import FIXTURES
 from tests.live_set_xml import read, save, set_value
 from tests.test_render import render_cli

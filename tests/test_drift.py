@@ -7,9 +7,9 @@ from tempfile import TemporaryDirectory
 import numpy as np
 import soundfile as sf
 
-from ableton2dawdreamer.convert import convert, parse
-from ableton2dawdreamer.instruments import drift
-from ableton2dawdreamer.runtime.voice_schedule import allocate, control_buffer
+from als2dawdreamer.convert import convert, parse
+from als2dawdreamer.instruments import drift
+from als2dawdreamer.runtime.voice_schedule import allocate, control_buffer
 from tests import FIXTURES
 from tests.live_set_xml import read, set_value
 from tests.test_render import note_phases, render_audio, render_cli

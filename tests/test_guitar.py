@@ -8,8 +8,8 @@ import unittest
 import numpy as np
 import soundfile as sf
 
-from ableton2dawdreamer.audio_effects import parse_effect
-from ableton2dawdreamer.tension import KNOBS, MODULATIONS, SWITCHES, tension
+from als2dawdreamer.audio_effects import parse_effect
+from als2dawdreamer.tension import KNOBS, MODULATIONS, SWITCHES, tension
 from tests.live_set_xml import envelope, insert, read, saved_device
 from tests.test_device_routing import moved_project
 from tests.test_effects import RATES, process

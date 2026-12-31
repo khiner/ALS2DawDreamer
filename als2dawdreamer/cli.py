@@ -15,7 +15,7 @@ def _render(args):
     try:
         from .runtime.render import render
     except ImportError as error:
-        raise ValueError(f"renderer unavailable; install ableton2dawdreamer[render]: {error}") from error
+        raise ValueError(f"renderer unavailable; install als2dawdreamer[render]: {error}") from error
     render(song, args.output, **render_options(args, song.get("render", {})))
 
 

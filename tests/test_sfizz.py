@@ -14,14 +14,14 @@ from xml.etree import ElementTree as ET
 import numpy as np
 import soundfile as sf
 
-from ableton2dawdreamer.live_xml import ArrangementClip
-from ableton2dawdreamer.convert import ConversionError, DEVICES, add_controller_lanes, convert, midi_targets, parse
-from ableton2dawdreamer.runtime.render import render
-from ableton2dawdreamer.runtime.sfizz import controller_events, midi_schedule, project_component
-from ableton2dawdreamer.runtime.sfizz_state import (MULTI_CLASS_ID, STATE_FORMAT, STEREO_CLASS_ID,
+from als2dawdreamer.live_xml import ArrangementClip
+from als2dawdreamer.convert import ConversionError, DEVICES, add_controller_lanes, convert, midi_targets, parse
+from als2dawdreamer.runtime.render import render
+from als2dawdreamer.runtime.sfizz import controller_events, midi_schedule, project_component
+from als2dawdreamer.runtime.sfizz_state import (MULTI_CLASS_ID, STATE_FORMAT, STEREO_CLASS_ID,
                                  parse_component, repath_component)
-from ableton2dawdreamer.runtime.sfz_files import sfz_dependencies, validate_scala
-from ableton2dawdreamer.sfizz_live import extract_sfizz_component
+from als2dawdreamer.runtime.sfz_files import sfz_dependencies, validate_scala
+from als2dawdreamer.sfizz_live import extract_sfizz_component
 from tests import FIXTURES
 from tests.live_set_xml import clip_envelope
 from tests.test_conversion import read_live_set, write_live_set
@@ -191,7 +191,7 @@ class SfizzFileTests(unittest.TestCase):
                     sfz_dependencies(sfz)
 
     def test_export_resolves_component_paths_but_preserves_the_map_tree(self):
-        from ableton2dawdreamer.portable import export, resolve_assets
+        from als2dawdreamer.portable import export, resolve_assets
 
         root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         library = root / "library"
@@ -233,7 +233,7 @@ class SfizzFileTests(unittest.TestCase):
         self.assertFalse((root / "invalid").exists())
 
     def test_exports_from_set_outside_sample_library(self):
-        from ableton2dawdreamer.portable import export
+        from als2dawdreamer.portable import export
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -347,7 +347,7 @@ class SfizzMidiTests(unittest.TestCase):
         self.assertEqual(controller_events(lanes, 120, 48000)[-1], (96000, b"\xe0\x00\x40"))
 
     def test_fractional_note_and_bend_reach_the_same_sample(self):
-        from ableton2dawdreamer.runtime.racks import instrument_notes
+        from als2dawdreamer.runtime.racks import instrument_notes
 
         beat = 127.25 / 24000
         notes = instrument_notes({"kind": "sfizz"}, [(60, 62.9, beat, .2, 64)])
@@ -384,7 +384,7 @@ class SfizzMidiTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             tail = Path(directory) / "tail.wav"
             frames = Path(directory) / "frames.wav"
-            with patch("ableton2dawdreamer.runtime.sfizz.render_performance", held_source):
+            with patch("als2dawdreamer.runtime.sfizz.render_performance", held_source):
                 for rate in (44100, 48000):
                     with self.subTest(rate=rate):
                         render(song, tail, rate, tail=0)
@@ -417,7 +417,7 @@ def _read_juce_component(raw):
 class SfizzNativeTests(unittest.TestCase):
     def test_native_restore_tuning_saved_cc_and_ordered_note_releases(self):
         import dawdreamer as daw
-        from ableton2dawdreamer.runtime.sfizz import make_instrument
+        from als2dawdreamer.runtime.sfizz import make_instrument
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -504,7 +504,7 @@ class SfizzNativeTests(unittest.TestCase):
 
     def test_native_sampled_attacks_use_live_block_size(self):
         import dawdreamer as daw
-        from ableton2dawdreamer.runtime.sfizz import make_instrument
+        from als2dawdreamer.runtime.sfizz import make_instrument
         from tests.test_mix_stems import strip
 
         with tempfile.TemporaryDirectory() as directory:

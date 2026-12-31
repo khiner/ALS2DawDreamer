@@ -6,10 +6,10 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-from ableton2dawdreamer.convert import convert
-from ableton2dawdreamer.runtime.render import render
-from ableton2dawdreamer.runtime.tails import effect_tail
-from ableton2dawdreamer.tonal import eq8
+from als2dawdreamer.convert import convert
+from als2dawdreamer.runtime.render import render
+from als2dawdreamer.runtime.tails import effect_tail
+from als2dawdreamer.tonal import eq8
 from tests.test_effects import impulse, process
 from tests import FIXTURES
 from tests.audio_compare import render_project_cli
